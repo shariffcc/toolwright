@@ -36,19 +36,21 @@ Pure text tricks (base64, JWT decode, regex) are **out of scope** for core featu
 | Concern | Choice |
 |---|---|
 | CLI framework | `spf13/cobra` |
-| Config | `spf13/viper`, TOML at `~/.config/toolwright/config.toml` |
+| Config | `pelletier/go-toml/v2` into a typed struct, TOML at `~/.config/toolwright/config.toml` (no viper: it lowercases keys and is heavy for one file) |
 | Styling/tables | `charmbracelet/lipgloss`, `charmbracelet/lipgloss/table` |
 | Interactive UI | `charmbracelet/bubbletea`, `charmbracelet/huh` (forms/confirm) |
 | System info | `shirou/gopsutil/v4` |
 | Git | shell out to `git` (simpler, respects user config) |
-| Docker | Docker Engine API via unix socket (`docker/docker/client`) |
+| Docker | Docker Engine API via unix socket using stdlib `net/http` (small internal client; `docker/docker/client` is too large for binary size and cold start) |
 | MCP | `mark3labs/mcp-go` |
 | Logging | `log/slog` |
 | Testing | std `testing`, `stretchr/testify`, golden files |
-| Lint | `golangci-lint` |
-| Release | `goreleaser` + `nfpm` (produces `.deb`) |
+| Terminal / concurrency | `golang.org/x/term` (TTY detection), `golang.org/x/sync/errgroup` |
+| Docs generation | `spf13/cobra/doc` (man pages), run from `cmd/gendocs` as a goreleaser before-hook |
+| Lint | `golangci-lint` (run via its Docker image) |
+| Release | `goreleaser` + `nfpm` (produces `.deb`; run via its Docker image) |
 
-Keep dependencies minimal. Prefer the standard library when it is enough.
+Keep dependencies minimal. Prefer the standard library when it is enough. The Go toolchain version is pinned in `go.mod` (`toolchain` directive, `GOTOOLCHAIN=auto`).
 
 ---
 
@@ -57,6 +59,7 @@ Keep dependencies minimal. Prefer the standard library when it is enough.
 ```
 toolwright/
 ├── cmd/tw/main.go              # entrypoint
+├── cmd/gendocs/main.go         # generates man pages + completions (release before-hook)
 ├── internal/
 │   ├── cli/                    # cobra root + one file per command group
 │   │   ├── root.go
@@ -75,9 +78,11 @@ toolwright/
 │   ├── output/                 # renderer: table | json | plain; colors; NO_COLOR support
 │   ├── confirm/                # shared preview → confirm → execute flow
 │   ├── config/
+│   ├── dockerx/                # minimal Docker Engine API client over the unix socket
+│   ├── units/                  # parse/format sizes ("100M") and durations ("30d")
 │   ├── notify/                 # telegram, desktop (notify-send)
 │   ├── mcpserver/
-│   └── audit/
+│   └── audit/                  # append-only JSONL writer (v0.1); `tw audit` viewer in v0.2
 ├── packaging/
 │   ├── nfpm.yaml
 │   ├── completions/            # generated bash/zsh/fish
@@ -123,6 +128,12 @@ toolwright/
 }
 ```
 
+On failure `ok` is `false` and `error` is an object, never a bare string:
+```json
+"error": { "code": "permission_denied", "message": "reading /proc/1/fd: permission denied (try sudo)" }
+```
+`code` is a stable snake_case identifier (`usage`, `check_failed`, `permission_denied`, `aborted`, `internal`, …) that maps 1:1 to the exit codes below. For destructive commands run with `--dry-run`, `data` holds the plan (see below).
+
 ### Exit codes
 | Code | Meaning |
 |---|---|
@@ -131,7 +142,9 @@ toolwright/
 | 2 | bad usage / invalid args |
 | 3 | check failed (e.g. SSL expiring, env keys missing): useful in CI |
 | 4 | permission denied (suggest `sudo`) |
-| 5 | user aborted at confirmation |
+| 5 | user aborted at confirmation, or confirmation needed but not possible (non-interactive without `--yes`) |
+
+Only commands whose purpose is a check (`ssl`, `env`) exit 3. Informational warnings (e.g. `tw sys` flagging "swap disabled") go into `warnings` and still exit 0.
 
 ### Destructive-action flow (`internal/confirm`)
 1. Build a **plan** (list of actions + estimated impact, e.g. "frees 3.2 GB").
@@ -139,6 +152,14 @@ toolwright/
 3. If `--dry-run`: stop and exit 0.
 4. If not `--yes`: interactive confirm (multi-select where it makes sense).
 5. Execute, report per-item result, write to audit log.
+
+**Non-interactive rule:** if confirmation is needed (no `--yes`) but stdin is not a TTY or `--json` is set, never prompt and never hang: refuse with exit 5, error code `confirmation_required`, and the message "re-run with --yes to proceed (or --dry-run to preview)".
+
+**Plan as JSON:** the `Plan` struct is JSON-serializable and every action has a **stable ID** (derived from tool + action kind + target, e.g. `clean.apt-cache`, `ports.kill.pid-1234`), so the same plan can be rendered, diffed, audited, and later handed to the MCP plan-token flow (v0.2+) unchanged.
+
+**v0.1 actions that go through confirm** (each has a test proving `--dry-run` changes nothing): `ports kill` (refuses PID 1, kernel threads and `tw` itself), `disk` interactive delete, `clean`, `repos pull`, `env hook install` (never overwrites an existing hook), and `config init` when a config file already exists.
+
+**Running under sudo:** when `SUDO_USER` is set, user-scope paths (`$HOME`, caches, `node_modules` roots, and the config file location) resolve to that user's home, not `/root`.
 
 ---
 
@@ -149,7 +170,7 @@ Status legend: **v0.1** = MVP, **v0.2**, **v0.3**, **later**.
 ### 5.1 System (`tw sys`, `tw ports`, `tw disk`, `tw clean`, `tw cron`)
 
 **`tw sys`** · v0.1
-Snapshot of hostname, OS, kernel, uptime, CPU model + usage, load average, RAM/swap, disk per mount, temperature (if available), and battery (if laptop). It also flags issues, e.g. "swap disabled", "root disk 92%".
+Snapshot of hostname, OS, kernel, uptime, CPU model + usage, load average, RAM/swap, disk per mount, temperature (if available), and battery (if laptop). It also flags issues, e.g. "swap disabled", "root disk 92%". These are informational warnings: exit code stays 0.
 
 **`tw ports [port]`** · v0.1
 List listening TCP/UDP ports with protocol, address, port, PID, process name, user, and container name (if docker).
@@ -164,17 +185,20 @@ Shows what is eating space. It summarizes the largest dirs under a path (default
 - docker images/volumes/build cache, journal logs, apt cache, old snaps
 - `--top N`, `--min-size 100M`, `--older-than 30d`
 - Interactive mode (TTY): multi-select items, then delete through the confirm flow.
+- **Deletes filesystem directories only.** System categories (docker, journal logs, apt cache, old snaps) are reported with their size and a hint pointing to `tw clean --only <category>`; there is exactly one delete path per thing.
+- **Scan rules:** stays on one filesystem (never crosses mount points), never follows symlinks, counts allocated size like `du` (blocks × 512) with hard-linked files counted once, scans directories in parallel with a bounded worker pool, and shows a spinner on stderr (TTY only).
 
 **`tw clean`** · v0.1
 One-shot safe cleanup with an itemized preview and estimated freed space:
 - apt cache (`apt-get clean`), orphaned packages (`autoremove` preview)
 - journald vacuum (configurable, default keep 7 days)
-- old kernels (never the running one or the newest)
+- old kernels: delegated to apt's own autoremove logic (previewed with `apt-get -s autoremove`), so apt's rules protect the running and newest kernels; Toolwright never picks kernels itself
 - docker: dangling images, stopped containers, build cache (opt-in: unused volumes)
 - `node_modules` not touched in N days (default 30) under configured project roots
 - user caches (npm/pnpm/yarn/go/pip)
 - Flags: `--only apt,docker`, `--skip kernels`, `--older-than 30d`
 - Needs root for system items: detect this and tell the user exactly which items need `sudo`.
+- Under `sudo`, user-scope items (caches, `node_modules`) resolve to `SUDO_USER`'s home.
 
 **`tw cron`** · v0.2
 Lists all scheduled jobs in plain English: user crontab, `/etc/crontab`, `/etc/cron.d/*`, and systemd timers. Columns: schedule (human readable, e.g. "Every Monday at 02:00"), next run, command, source.
@@ -208,6 +232,7 @@ Temporary LAN HTTP share. Prints the URL and an **ASCII QR code** so a phone can
 **`tw repos [dir]`** · v0.1
 Scans for git repos (default: configured project roots). Per repo: branch, dirty files count, ahead/behind, unpushed commits, stash count, last commit age.
 - `--dirty` shows only repos needing attention
+- **Offline by default:** ahead/behind is computed against the last fetched remote state; `--fetch` opts in to `git fetch` first.
 - `tw repos pull`: fast-forward pull all clean repos (confirm)
 
 **`tw env [dir]`** · v0.1
@@ -288,7 +313,7 @@ Append-only log (`~/.local/state/toolwright/audit.jsonl`) of every destructive a
 - `tw doctor`: checks the environment (git, docker socket access, sudo, optional tools) and suggests fixes
 - `tw completion bash|zsh|fish`
 - `tw config init|edit|path|show`
-- `tw update`: checks GitHub releases (only when the user explicitly runs it)
+- `tw update` · v0.2: checks GitHub releases (only when the user explicitly runs it)
 
 ---
 
@@ -373,11 +398,11 @@ Done when:
 - [ ] Every command supports `--json` with the shared envelope and documented exit codes
 - [ ] Destructive commands use the shared confirm flow with `--dry-run` / `--yes`
 - [ ] `.deb` installs cleanly on fresh Debian 12 and Ubuntu 24.04 containers; `tw` and `toolwright` both work
-- [ ] README with a GIF/screenshot per command, plus `docs/<command>.md` for each
+- [ ] README with install instructions and a text output example per command (VHS GIFs later), plus `docs/<command>.md` for each
 - [ ] CI green; tagged release `v0.1.0` published with `.deb` assets
 
 ### v0.2
-`net`, `dns`, `http`, `share`, `cron`, `proc`, `logs`, `docker`, `save/run/saved`, `history`, `mcp` (read-only), `audit`, APT repo live.
+`net`, `dns`, `http`, `share`, `cron`, `proc`, `logs`, `docker`, `save/run/saved`, `history`, `mcp` (read-only), `audit` (viewer; the JSONL writer ships in v0.1), `update`, APT repo live.
 
 ### v0.3
 `monitor` (+Telegram/desktop/webhook), `harden`, `service`, `db`, `deps`, `mock`, `watch`, `mcp --allow-write` with the plan-token flow.
