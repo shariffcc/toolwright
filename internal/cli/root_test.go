@@ -3,10 +3,12 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
 )
@@ -49,4 +51,41 @@ func TestRootWithoutArgsShowsHelp(t *testing.T) {
 	code, out, _ := run(t)
 	assert.Equal(t, apperr.ExitOK, code)
 	assert.Contains(t, out, "Usage:")
+}
+
+func TestVersionJSONEnvelope(t *testing.T) {
+	code, out, stderr := run(t, "version", "--json")
+	assert.Equal(t, apperr.ExitOK, code)
+	assert.Empty(t, stderr)
+
+	var env struct {
+		Tool  string         `json:"tool"`
+		OK    bool           `json:"ok"`
+		Data  map[string]any `json:"data"`
+		Error any            `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &env))
+	assert.Equal(t, "version", env.Tool)
+	assert.True(t, env.OK)
+	assert.Nil(t, env.Error)
+	assert.Contains(t, env.Data, "go_version")
+}
+
+func TestUsageErrorAsJSONEnvelope(t *testing.T) {
+	// --json is given but parsing fails on the unknown flag: we must still
+	// produce a valid envelope on stdout.
+	code, out, _ := run(t, "version", "--json", "--bogus")
+	assert.Equal(t, apperr.ExitUsage, code)
+
+	var env struct {
+		OK    bool `json:"ok"`
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &env), "stdout: %s", out)
+	assert.False(t, env.OK)
+	assert.Equal(t, "usage", env.Error.Code)
+	assert.Contains(t, env.Error.Message, "bogus")
 }

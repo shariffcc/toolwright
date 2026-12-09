@@ -1,0 +1,15 @@
+{
+  "tool": "ssl",
+  "version": "0.1.0",
+  "ok": false,
+  "data": {
+    "days_left": 3
+  },
+  "warnings": [
+    "chain incomplete"
+  ],
+  "error": {
+    "code": "check_failed",
+    "message": "1 certificate expires within 14 days"
+  }
+}

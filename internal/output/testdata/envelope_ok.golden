@@ -1,0 +1,13 @@
+{
+  "tool": "ports",
+  "version": "0.1.0",
+  "ok": true,
+  "data": [
+    {
+      "port": 3000,
+      "name": "node"
+    }
+  ],
+  "warnings": [],
+  "error": null
+}

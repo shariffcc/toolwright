@@ -1,0 +1,4 @@
+PROTO  PORT  PROCESS
+tcp    22    sshd
+tcp    3000  node
+udp    5353  avahi-daemon

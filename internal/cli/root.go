@@ -5,14 +5,15 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
+	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/version"
 )
 
@@ -36,12 +37,16 @@ type app struct {
 	stderr io.Writer
 	flags  globalFlags
 	log    *slog.Logger
+	out    *output.Renderer
+
+	tool            string // top-level command name, used as envelope.tool
+	envelopeWritten bool   // emit already printed the JSON envelope
 }
 
 // Execute runs the CLI with the given arguments and returns the exit code.
 // main() is a thin wrapper around this so tests can call it directly.
 func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	a := &app{stdin: stdin, stdout: stdout, stderr: stderr, log: slog.New(slog.DiscardHandler)}
+	a := &app{stdin: stdin, stdout: stdout, stderr: stderr, tool: "tw", log: slog.New(slog.DiscardHandler)}
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	root.SetIn(stdin)
@@ -50,6 +55,12 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 
 	err := root.ExecuteContext(ctx)
 	if err != nil {
+		if a.out == nil {
+			// Flag parsing failed before setup ran, so build a renderer now.
+			// The --json flag may not have been parsed, so look for it by hand.
+			a.flags.JSON = a.flags.JSON || slices.Contains(args, "--json")
+			a.out = a.newRenderer("auto")
+		}
 		a.reportError(err)
 	}
 	return apperr.ExitCode(err)
@@ -72,7 +83,8 @@ func newRootCmd(a *app) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
-		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			a.tool = toolName(cmd)
 			return a.setup()
 		},
 	}
@@ -110,18 +122,38 @@ func (a *app) setup() error {
 		level = slog.LevelError
 	}
 	a.log = slog.New(slog.NewTextHandler(a.stderr, &slog.HandlerOptions{Level: level}))
+	a.out = a.newRenderer("auto")
 	return nil
 }
 
-// reportError prints a failed command's error for humans on stderr.
+// toolName returns the top-level command name ("ports" for `tw ports kill`).
+func toolName(cmd *cobra.Command) string {
+	for cmd.HasParent() && cmd.Parent().HasParent() {
+		cmd = cmd.Parent()
+	}
+	if !cmd.HasParent() {
+		return "tw"
+	}
+	return cmd.Name()
+}
+
+// reportError reports a failed command: as an error envelope on stdout in
+// --json mode (unless emit already wrote one), otherwise on stderr.
 func (a *app) reportError(err error) {
+	if a.out.Mode() == output.ModeJSON {
+		if !a.envelopeWritten {
+			env := output.NewEnvelope(a.tool, version.Short(), nil, nil, err)
+			_ = output.WriteJSON(a.stdout, env) // nowhere left to report a write failure
+		}
+		return
+	}
 	msg := err.Error()
 	if apperr.CodeOf(err) == apperr.CodePermissionDenied && !strings.Contains(msg, "sudo") {
 		msg += " (try sudo)"
 	}
-	fmt.Fprintf(a.stderr, "tw: %s\n", msg)
+	a.out.Error("%s", msg)
 	if apperr.CodeOf(err) == apperr.CodeUsage {
-		fmt.Fprintln(a.stderr, "Run 'tw --help' for usage.")
+		a.out.Note("run 'tw --help' for usage")
 	}
 }
 

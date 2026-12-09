@@ -1,10 +1,9 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 
+	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/version"
 )
 
@@ -15,12 +14,18 @@ func newVersionCmd(a *app) *cobra.Command {
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			v := version.Get()
-			fmt.Fprintf(a.stdout, "tw %s\n", v.Version)
-			fmt.Fprintf(a.stdout, "  commit:   %s\n", v.Commit)
-			fmt.Fprintf(a.stdout, "  built:    %s\n", v.Date)
-			fmt.Fprintf(a.stdout, "  go:       %s\n", v.GoVersion)
-			fmt.Fprintf(a.stdout, "  platform: %s\n", v.Platform)
-			return nil
+			return a.emit(result{
+				Data: v,
+				Human: func(r *output.Renderer) {
+					r.Title("tw " + v.Version)
+					r.KVs([]output.KV{
+						{Key: "commit", Value: v.Commit},
+						{Key: "built", Value: v.Date},
+						{Key: "go", Value: v.GoVersion},
+						{Key: "platform", Value: v.Platform},
+					})
+				},
+			})
 		},
 	}
 }
