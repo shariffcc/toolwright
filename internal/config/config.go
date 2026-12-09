@@ -179,3 +179,17 @@ func EditorCommand(getenv func(string) string, lookPath func(string) (string, er
 	}
 	return nil, errors.New("no editor found: set $EDITOR (e.g. export EDITOR=nano)")
 }
+
+// Backup copies the file at path to path+".bak" (replacing an older backup)
+// and returns the backup path.
+func Backup(fsys platform.FS, path string) (string, error) {
+	data, err := fsys.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading config for backup: %w", err)
+	}
+	bak := path + ".bak"
+	if err := fsys.WriteFile(bak, data, 0o600); err != nil {
+		return "", fmt.Errorf("writing backup: %w", err)
+	}
+	return bak, nil
+}

@@ -20,6 +20,7 @@ func isolate(t *testing.T) (configPath string) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
 	t.Setenv("SUDO_USER", "")
 	t.Setenv("NO_COLOR", "")
 	return filepath.Join(home, ".config", "toolwright", "config.toml")
@@ -51,19 +52,49 @@ func TestConfigInitDryRunWritesNothing(t *testing.T) {
 	assert.NoFileExists(t, path)
 }
 
-func TestConfigInitCreatesThenRefusesToOverwrite(t *testing.T) {
+func TestConfigInitOverwriteGoesThroughConfirm(t *testing.T) {
 	path := isolate(t)
-
 	code, _, _ := run(t, "config", "init")
 	require.Equal(t, apperr.ExitOK, code)
 	assert.FileExists(t, path)
 
-	require.NoError(t, os.WriteFile(path, []byte("[ssl]\nwarn_days = 99\n"), 0o600))
-	code, _, _ = run(t, "config", "init")
-	assert.NotEqual(t, apperr.ExitOK, code)
-	b, err := os.ReadFile(path)
+	custom := "[ssl]\nwarn_days = 99\n"
+	require.NoError(t, os.WriteFile(path, []byte(custom), 0o600))
+	unchanged := func() {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		require.NoError(t, err)
+		assert.Equal(t, custom, string(b), "existing config must be untouched")
+		assert.NoFileExists(t, path+".bak")
+	}
+
+	// --dry-run: shows the plan, changes nothing, exit 0.
+	code, out, _ := run(t, "config", "init", "--dry-run", "--json")
+	assert.Equal(t, apperr.ExitOK, code)
+	assert.Contains(t, out, `"config.init.overwrite"`)
+	assert.Contains(t, out, `"dry_run": true`)
+	unchanged()
+
+	// No --yes and stdin is not a terminal: refused with exit 5, no prompt.
+	code, out, _ = run(t, "config", "init", "--json")
+	assert.Equal(t, apperr.ExitAborted, code)
+	assert.Contains(t, out, `"confirmation_required"`)
+	unchanged()
+
+	// --yes: overwritten, old file kept as .bak, action audited.
+	code, _, _ = run(t, "config", "init", "--yes")
+	assert.Equal(t, apperr.ExitOK, code)
+	b, err := os.ReadFile(path + ".bak")
 	require.NoError(t, err)
-	assert.Contains(t, string(b), "warn_days = 99", "existing config must be untouched")
+	assert.Equal(t, custom, string(b))
+	b, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), "warn_days = 14")
+
+	auditLog, err := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "toolwright", "audit.jsonl"))
+	require.NoError(t, err)
+	assert.Contains(t, string(auditLog), `"action":"config.init.overwrite"`)
+	assert.Contains(t, string(auditLog), `"result":"done"`)
 }
 
 func TestBrokenConfigOnlyFailsCommandsThatNeedIt(t *testing.T) {

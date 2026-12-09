@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"os/exec"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/shariffcc/toolwright/internal/apperr"
 	"github.com/shariffcc/toolwright/internal/config"
+	"github.com/shariffcc/toolwright/internal/confirm"
 	"github.com/shariffcc/toolwright/internal/output"
 )
 
@@ -84,7 +86,7 @@ func newConfigShowCmd(a *app) *cobra.Command {
 	}
 }
 
-// configInitResult is the JSON shape of `tw config init`.
+// configInitResult is the JSON shape of `tw config init` for a new file.
 type configInitResult struct {
 	Path    string `json:"path"`
 	Created bool   `json:"created"`
@@ -95,16 +97,26 @@ func newConfigInitCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "init",
 		Short: "Write a commented default config file",
-		Args:  usageArgs(cobra.NoArgs),
-		RunE: func(_ *cobra.Command, _ []string) error {
+		Long: "Write a commented default config file. If one already exists, overwriting it\n" +
+			"goes through the confirm flow and the old file is kept as config.toml.bak.",
+		Args: usageArgs(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			path := a.cfgSrc.Path
 			exists, err := config.Exists(a.fs, path)
 			if err != nil {
 				return err
 			}
 			if exists {
-				return apperr.New(apperr.CodeInternal, "config already exists at %s", path)
+				return a.runPlan(cmd.Context(), configOverwritePlan(path), func(context.Context, confirm.Action) error {
+					if _, err := config.Backup(a.fs, path); err != nil {
+						return err
+					}
+					return config.WriteTemplate(a.fs, path)
+				}, false)
 			}
+
+			// Creating a new file destroys nothing, so no confirmation is
+			// needed, but --dry-run is still honoured.
 			res := configInitResult{Path: path, DryRun: a.flags.DryRun}
 			if !a.flags.DryRun {
 				if err := config.WriteTemplate(a.fs, path); err != nil {
@@ -123,6 +135,19 @@ func newConfigInitCmd(a *app) *cobra.Command {
 				},
 			})
 		},
+	}
+}
+
+func configOverwritePlan(path string) confirm.Plan {
+	return confirm.Plan{
+		Tool:    "config",
+		Summary: "replace existing config with defaults",
+		Actions: []confirm.Action{{
+			ID:          confirm.ID("config", "init", "overwrite"),
+			Kind:        confirm.KindWrite,
+			Target:      path,
+			Description: "Overwrite config with defaults (backup: config.toml.bak)",
+		}},
 	}
 }
 
