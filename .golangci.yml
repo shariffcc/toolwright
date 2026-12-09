@@ -1,0 +1,36 @@
+# golangci-lint v2 configuration. Run with `make lint` (uses the Docker image).
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose  # unclosed HTTP response bodies (ssl, docker socket client)
+    - errorlint  # correct use of errors.Is/As and %w wrapping
+    - gocritic   # general style/bug patterns
+    - gosec      # security issues
+    - misspell
+    - noctx      # network calls without context
+    - unconvert
+  settings:
+    gosec:
+      excludes:
+        - G204 # subprocess with variable args: shelling out to git/apt is by design
+        - G304 # file path from variable: reading user-given paths is the point
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [gosec]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/shariffcc/toolwright

@@ -1,0 +1,15 @@
+# build output
+/bin/
+/dist/
+coverage.out
+coverage.html
+
+# generated at release time by cmd/gendocs
+/packaging/completions/
+/packaging/man/
+
+# editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
