@@ -1,0 +1,106 @@
+# GoReleaser config. Local snapshot: `make release-snapshot` (runs in Docker).
+# Tagged releases run in .github/workflows/release.yml.
+version: 2
+project_name: toolwright
+
+before:
+  hooks:
+    - go mod download
+    # Man pages + completions for both `tw` and `toolwright` -> packaging/
+    - go run ./cmd/gendocs -out packaging
+
+builds:
+  - id: tw
+    main: ./cmd/tw
+    binary: tw
+    env:
+      - CGO_ENABLED=0 # static binary, no libc dependency
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/shariffcc/toolwright/internal/version.Version={{ .Version }}
+      - -X github.com/shariffcc/toolwright/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/shariffcc/toolwright/internal/version.Date={{ .Date }}
+    mod_timestamp: "{{ .CommitTimestamp }}" # reproducible builds
+
+archives:
+  - id: tarball
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - packaging/man/*
+      - packaging/completions/*
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+# nfpm builds the .deb. The package declares no dependencies (static binary)
+# and no conflicts (PLAN.md §7).
+nfpms:
+  - id: deb
+    package_name: toolwright
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Arch }}"
+    vendor: Toolwright
+    homepage: https://github.com/shariffcc/toolwright
+    maintainer: shariffcc <shariffcc@users.noreply.github.com>
+    description: |-
+      Crafted tools for your terminal.
+      Offline-first CLI bundling everyday system, network, dev and ops tools
+      for Debian/Ubuntu, with JSON output for scripts and AI agents.
+    license: MIT
+    section: utils
+    priority: optional
+    formats: [deb]
+    bindir: /usr/bin
+    contents:
+      - src: /usr/bin/tw
+        dst: /usr/bin/toolwright
+        type: symlink
+
+      - src: packaging/completions/tw.bash
+        dst: /usr/share/bash-completion/completions/tw
+      - src: packaging/completions/toolwright.bash
+        dst: /usr/share/bash-completion/completions/toolwright
+      - src: packaging/completions/tw.zsh
+        dst: /usr/share/zsh/vendor-completions/_tw
+      - src: packaging/completions/toolwright.zsh
+        dst: /usr/share/zsh/vendor-completions/_toolwright
+      - src: packaging/completions/tw.fish
+        dst: /usr/share/fish/vendor_completions.d/tw.fish
+      - src: packaging/completions/toolwright.fish
+        dst: /usr/share/fish/vendor_completions.d/toolwright.fish
+
+      - src: packaging/man/*.1.gz
+        dst: /usr/share/man/man1/
+      - src: /usr/share/man/man1/tw.1.gz
+        dst: /usr/share/man/man1/toolwright.1.gz
+        type: symlink
+
+      - src: LICENSE
+        dst: /usr/share/doc/toolwright/copyright
+        file_info:
+          mode: 0644
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: shariffcc
+    name: toolwright
+  draft: true # review the release page before publishing

@@ -19,7 +19,7 @@ DOCKER_GO := docker run --rm \
 	-v toolwright-gomod:/go/pkg/mod \
 	-v toolwright-gocache:/root/.cache
 
-.PHONY: all build test cover vet fmt lint check gendocs release-snapshot clean
+.PHONY: all build test cover vet fmt lint check gendocs release-snapshot test-deb check-name clean
 
 all: check build
 
@@ -53,6 +53,14 @@ gendocs: ## Generate man pages and shell completions into packaging/
 
 release-snapshot: ## Build .deb/.tar.gz locally with goreleaser (no publish)
 	$(DOCKER_GO) -e GOTOOLCHAIN=local $(GORELEASER_IMAGE) release --snapshot --clean
+
+test-deb: ## Install dist/*.deb in fresh debian:12 and ubuntu:24.04 containers
+	bash scripts/test-deb-install.sh debian:12 dist
+	bash scripts/test-deb-install.sh ubuntu:24.04 dist
+
+check-name: ## Verify no Debian/Ubuntu package ships /usr/bin/tw (needs network)
+	bash scripts/check-name-collision.sh debian:12
+	bash scripts/check-name-collision.sh ubuntu:24.04
 
 clean:
 	rm -rf bin dist coverage.out packaging/man packaging/completions
