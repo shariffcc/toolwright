@@ -7,13 +7,16 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
+	"github.com/shariffcc/toolwright/internal/config"
 	"github.com/shariffcc/toolwright/internal/output"
+	"github.com/shariffcc/toolwright/internal/platform"
 	"github.com/shariffcc/toolwright/internal/version"
 )
 
@@ -41,12 +44,33 @@ type app struct {
 
 	tool            string // top-level command name, used as envelope.tool
 	envelopeWritten bool   // emit already printed the JSON envelope
+
+	// OS access. Commands pass these to tools instead of touching the OS.
+	fs     platform.FS
+	runner platform.Runner
+	getenv func(string) string
+
+	// Loaded in setup. Errors are kept rather than returned immediately, so
+	// `tw version` or `tw config edit` still work with a broken config file;
+	// only commands that need the config fail (see a.config()).
+	id     platform.Identity
+	idErr  error
+	cfg    config.Config
+	cfgSrc config.Source
+	cfgErr error
 }
 
 // Execute runs the CLI with the given arguments and returns the exit code.
 // main() is a thin wrapper around this so tests can call it directly.
 func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	a := &app{stdin: stdin, stdout: stdout, stderr: stderr, tool: "tw", log: slog.New(slog.DiscardHandler)}
+	a := &app{
+		stdin: stdin, stdout: stdout, stderr: stderr,
+		tool:   "tw",
+		log:    slog.New(slog.DiscardHandler),
+		fs:     platform.OSFS{},
+		runner: platform.ExecRunner{},
+		getenv: os.Getenv,
+	}
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	root.SetIn(stdin)
@@ -105,6 +129,7 @@ func newRootCmd(a *app) *cobra.Command {
 
 	root.AddCommand(
 		newVersionCmd(a),
+		newConfigCmd(a),
 	)
 	return root
 }
@@ -122,8 +147,30 @@ func (a *app) setup() error {
 		level = slog.LevelError
 	}
 	a.log = slog.New(slog.NewTextHandler(a.stderr, &slog.HandlerOptions{Level: level}))
-	a.out = a.newRenderer("auto")
+
+	a.id, a.idErr = platform.CurrentIdentity(platform.SystemIdentityDeps())
+	path, explicit := a.flags.ConfigPath, a.flags.ConfigPath != ""
+	if !explicit {
+		path = config.DefaultPath(a.id, a.getenv)
+	}
+	a.cfg, a.cfgSrc, a.cfgErr = config.Load(a.fs, path, explicit)
+
+	color := "auto"
+	if a.cfgErr == nil {
+		color = a.cfg.General.Color
+	}
+	a.out = a.newRenderer(color)
+	a.log.Debug("setup", "config", a.cfgSrc.Path, "config_exists", a.cfgSrc.Exists,
+		"home", a.id.Home, "sudo_user", a.id.SudoUser, "output", a.out.Mode().String())
 	return nil
+}
+
+// config returns the loaded configuration, or the error that loading hit.
+func (a *app) config() (config.Config, error) {
+	if a.cfgErr != nil {
+		return a.cfg, a.cfgErr
+	}
+	return a.cfg, nil
 }
 
 // toolName returns the top-level command name ("ports" for `tw ports kill`).
