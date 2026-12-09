@@ -122,6 +122,10 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.flags.Verbose, "verbose", "v", false, "debug logs on stderr")
 	pf.StringVar(&a.flags.ConfigPath, "config", "", "alternate config file")
 
+	// We provide our own `completion` command (bash/zsh/fish, consistent
+	// errors and --json), so cobra's built-in one is turned off.
+	root.CompletionOptions.DisableDefaultCmd = true
+
 	// Unknown or malformed flags are usage errors (exit 2).
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return apperr.Usage("%s", err.Error())
@@ -130,6 +134,7 @@ func newRootCmd(a *app) *cobra.Command {
 	root.AddCommand(
 		newVersionCmd(a),
 		newConfigCmd(a),
+		newCompletionCmd(a),
 	)
 	return root
 }
