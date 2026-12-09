@@ -38,7 +38,7 @@ docker run --rm -v "$dist:/dist:ro" -e DEB="/dist/$deb" "$image" bash -euo pipef
   check "zsh completions"                 test -s /usr/share/zsh/vendor-completions/_tw
   check "fish completions"                test -s /usr/share/fish/vendor_completions.d/tw.fish
   check "copyright file"                  test -s /usr/share/doc/toolwright/copyright
-  check "package declares no Depends"     sh -c "! dpkg-query -W -f=\"\${Depends}\" toolwright | grep -q ."
+  check "package declares no Depends"     sh -c "test -z \"\$(dpkg-deb -f \"\$DEB\" Depends)\""
   check "dpkg -r removes cleanly"         dpkg -r toolwright
   check "binary gone after removal"       sh -c "! test -e /usr/bin/tw && ! test -e /usr/bin/toolwright"
 
