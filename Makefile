@@ -19,7 +19,7 @@ DOCKER_GO := docker run --rm \
 	-v toolwright-gomod:/go/pkg/mod \
 	-v toolwright-gocache:/root/.cache
 
-.PHONY: all build test cover vet fmt lint check gendocs release-snapshot test-deb check-name clean
+.PHONY: all build test cover vet fmt lint check gendocs brand release-snapshot test-deb check-name clean
 
 all: check build
 
@@ -50,6 +50,9 @@ check: ## Everything that must pass before a commit
 
 gendocs: ## Generate man pages and shell completions into packaging/
 	go run ./cmd/gendocs -out packaging
+
+brand: ## Regenerate every logo asset in assets/brand from internal/brand
+	go run ./cmd/brandgen -out assets/brand
 
 release-snapshot: ## Build .deb/.tar.gz locally with goreleaser (no publish)
 	$(DOCKER_GO) -e GOTOOLCHAIN=local $(GORELEASER_IMAGE) release --snapshot --clean

@@ -1,0 +1,11 @@
+box · Debian GNU/Linux 12 (bookworm)
+  kernel:  6.1.0-18-amd64 (amd64)
+  uptime:  3d
+  cpu:     AMD Ryzen 7 5800U · 16 cores · 12% · load 0.52 0.41 0.30
+  memory:  6.0 GiB / 16.0 GiB (38%)
+  swap:    disabled
+  temp:    48°C (k10temp_tctl)
+  battery: 81% Discharging
+
+MOUNT  FS    SIZE       USED       FREE      USE%
+/      ext4  500.0 GiB  460.0 GiB  40.0 GiB  92%

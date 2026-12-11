@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
+	"github.com/shariffcc/toolwright/internal/brand"
 )
 
 // run executes the CLI in-process with buffers instead of the real terminal.
@@ -88,4 +89,39 @@ func TestUsageErrorAsJSONEnvelope(t *testing.T) {
 	assert.False(t, env.OK)
 	assert.Equal(t, "usage", env.Error.Code)
 	assert.Contains(t, env.Error.Message, "bogus")
+}
+
+func TestDoctorJSON(t *testing.T) {
+	isolate(t)
+	code, out, _ := run(t, "doctor", "--json")
+	assert.Contains(t, []int{apperr.ExitOK, apperr.ExitCheckFailed}, code)
+	var env struct {
+		Tool string `json:"tool"`
+		Data struct {
+			Checks []struct {
+				Name   string `json:"name"`
+				Status string `json:"status"`
+			} `json:"checks"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &env))
+	assert.Equal(t, "doctor", env.Tool)
+	assert.NotEmpty(t, env.Data.Checks)
+}
+
+func TestNoBannerWhenNotATerminal(t *testing.T) {
+	for _, args := range [][]string{{}, {"version"}} {
+		_, out, _ := run(t, args...)
+		assert.NotContains(t, out, "██", "banner must not appear in pipes: %v", args)
+		assert.NotContains(t, out, "##", "nor its ASCII fallback: %v", args)
+	}
+}
+
+func TestWriteBannerModes(t *testing.T) {
+	var colored, plain bytes.Buffer
+	writeBanner(&colored, brand.BannerOptions{Color: true, Unicode: true, Lines: []string{"toolwright"}})
+	writeBanner(&plain, brand.BannerOptions{Lines: []string{"toolwright"}})
+	assert.Contains(t, colored.String(), "\x1b[38;5;")
+	assert.NotContains(t, plain.String(), "\x1b[")
+	assert.Contains(t, plain.String(), "##", "ASCII fallback")
 }

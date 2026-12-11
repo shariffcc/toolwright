@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
+	"github.com/shariffcc/toolwright/internal/brand"
 	"github.com/shariffcc/toolwright/internal/config"
 	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/platform"
@@ -105,6 +106,7 @@ func newRootCmd(a *app) *cobra.Command {
 		// validator and becomes a usage error (exit 2) instead of an untyped one.
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			a.printBanner(brand.Name, brand.Tagline)
 			return cmd.Help()
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
@@ -135,6 +137,8 @@ func newRootCmd(a *app) *cobra.Command {
 		newVersionCmd(a),
 		newConfigCmd(a),
 		newCompletionCmd(a),
+		newDoctorCmd(a),
+		newSysCmd(a),
 	)
 	return root
 }

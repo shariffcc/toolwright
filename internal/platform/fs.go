@@ -20,6 +20,7 @@ type FS interface {
 	ReadDir(name string) ([]fs.DirEntry, error)
 	Stat(name string) (fs.FileInfo, error)
 	Lstat(name string) (fs.FileInfo, error)
+	Readlink(name string) (string, error)
 	WriteFile(name string, data []byte, perm fs.FileMode) error
 	MkdirAll(name string, perm fs.FileMode) error
 	RemoveAll(name string) error
@@ -54,6 +55,9 @@ func (o OSFS) Stat(name string) (fs.FileInfo, error) { return os.Stat(o.path(nam
 
 // Lstat does not follow symlinks.
 func (o OSFS) Lstat(name string) (fs.FileInfo, error) { return os.Lstat(o.path(name)) }
+
+// Readlink returns a symlink's target.
+func (o OSFS) Readlink(name string) (string, error) { return os.Readlink(o.path(name)) }
 
 // WriteFile creates or truncates a file.
 func (o OSFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
