@@ -21,6 +21,10 @@ echo "==> $image: installing $deb"
 docker run --rm -v "$dist:/dist:ro" -e DEB="/dist/$deb" "$image" bash -euo pipefail -c '
   check() { printf "  %-55s" "$1"; shift; if out=$("$@" 2>&1); then echo ok; else echo FAIL; echo "$out"; exit 1; fi; }
 
+  # Minimized images (e.g. ubuntu:24.04) tell dpkg to skip /usr/share/man and
+  # docs. Drop that rule so we test what the package ships, as on a real install.
+  rm -f /etc/dpkg/dpkg.cfg.d/excludes
+
   # dpkg -i needs no network: the package has no dependencies.
   check "dpkg -i"                         dpkg -i "$DEB"
   check "tw on PATH is /usr/bin/tw"       test "$(command -v tw)" = /usr/bin/tw

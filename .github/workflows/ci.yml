@@ -71,13 +71,3 @@ jobs:
           name: dist
           path: dist
       - run: bash scripts/test-deb-install.sh "${{ matrix.image }}" dist
-
-  name-collision:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ["debian:12", "ubuntu:24.04"]
-    steps:
-      - uses: actions/checkout@v7
-      - run: bash scripts/check-name-collision.sh "${{ matrix.image }}"

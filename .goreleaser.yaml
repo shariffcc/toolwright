@@ -49,7 +49,7 @@ nfpms:
     file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Arch }}"
     vendor: Toolwright
     homepage: https://github.com/shariffcc/toolwright
-    maintainer: shariffcc <shariffcc@users.noreply.github.com>
+    maintainer: Shariffcc <mail@shariff.cc>
     description: |-
       Crafted tools for your terminal.
       Offline-first CLI bundling everyday system, network, dev and ops tools
