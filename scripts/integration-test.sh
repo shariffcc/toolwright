@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every v1.0 command inside a throwaway container, including the real
+# Run every command (v1.0, and v1.1 as it is built) inside a throwaway container, including the real
 # kill/delete paths that must never run on a developer's machine.
 #
 #   scripts/integration-test.sh debian:12 [path/to/static/tw]
@@ -110,6 +110,25 @@ docker run --rm -v "$bin:/usr/local/bin/tw:ro" "$image" bash -euo pipefail -c '
   echo "-- ssl"
   check "unreachable host exits 3"                       3 tw ssl 127.0.0.1:1 --timeout 2s
   check "no domains is a usage error"                    2 tw ssl
+
+  echo "-- mcp"
+  check "tw mcp install claude"                          0 tw mcp install claude
+  has   "install prints the claude command"              sh -c "tw mcp install claude | grep -q -- \"claude mcp add toolwright -- tw mcp\""
+  cat > /tmp/mcp-in <<MCP
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"it","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sys","arguments":{}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"repos","arguments":{"fetch":true}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"env","arguments":{"dir":"/etc"}}}
+MCP
+  check "tw mcp serves and exits 0 on disconnect"        0 sh -c "{ cat /tmp/mcp-in; sleep 3; } | tw mcp > /tmp/mcp-out"
+  has   "tools/list has sys"                             grep -q "\"name\":\"sys\"" /tmp/mcp-out
+  check "no write tools listed"                          1 grep -Eq "\"name\":\"(clean|kill|pull|prune)\"" /tmp/mcp-out
+  check "stdout is only JSON-RPC"                        1 grep -qv "\"jsonrpc\":\"2.0\"" /tmp/mcp-out
+  has   "fetch option refused as usage"                  grep -q "code.*usage" /tmp/mcp-out
+  has   "env outside project_roots refused"            grep -q "outside \\[general\\] project_roots" /tmp/mcp-out
+  has   "calls audited as mcp"                           grep -q "\"caller\":\"mcp\"" /root/.local/state/toolwright/audit.jsonl
 
   if [[ $fails -gt 0 ]]; then echo "$fails check(s) failed"; exit 1; fi
 '

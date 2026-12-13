@@ -59,14 +59,9 @@ func newSSLCmd(a *app) *cobra.Command {
 			report := ssl.Check(cmd.Context(), ssl.Deps{}, targets, ssl.Options{WarnDays: days, Timeout: timeout})
 			stop()
 
-			var checkErr error
-			if report.Failed() {
-				bad := len(report.Certificates) - report.Counts[ssl.StatusOK]
-				checkErr = apperr.New(apperr.CodeCheckFailed, "%d of %d certificate(s) need attention", bad, len(report.Certificates))
-			}
 			return a.emit(result{
 				Data:  report,
-				Err:   checkErr,
+				Err:   sslCheckErr(report),
 				Human: func(r *output.Renderer) { renderSSL(r, report) },
 			})
 		},
@@ -76,6 +71,15 @@ func newSSLCmd(a *app) *cobra.Command {
 	f.IntVar(&warnDays, "warn-days", 14, "fail when a certificate expires within this many days (overrides [ssl] warn_days)")
 	f.DurationVar(&timeout, "timeout", ssl.DefaultTimeout, "connection timeout per domain")
 	return cmd
+}
+
+// sslCheckErr is the exit-3 error of a failed check (shared with MCP).
+func sslCheckErr(report ssl.Report) error {
+	if !report.Failed() {
+		return nil
+	}
+	bad := len(report.Certificates) - report.Counts[ssl.StatusOK]
+	return apperr.New(apperr.CodeCheckFailed, "%d of %d certificate(s) need attention", bad, len(report.Certificates))
 }
 
 func renderSSL(r *output.Renderer, rep ssl.Report) {

@@ -37,13 +37,9 @@ func newEnvCmd(a *app) *cobra.Command {
 			if hookMode {
 				rep = rep.ForHook()
 			}
-			var checkErr error
-			if rep.Failed() {
-				checkErr = apperr.New(apperr.CodeCheckFailed, "%d problem(s) found", rep.Problems)
-			}
 			return a.emit(result{
 				Data:  rep,
-				Err:   checkErr,
+				Err:   envCheckErr(rep),
 				Human: func(r *output.Renderer) { renderEnv(r, rep, a.flags.Quiet) },
 			})
 		},
@@ -137,4 +133,12 @@ func renderEnv(r *output.Renderer, rep env.Report, quiet bool) {
 	} else {
 		r.Line("%s %d problem(s)", r.Status(output.LevelBad, "✗"), rep.Problems)
 	}
+}
+
+// envCheckErr is the exit-3 error of a failed check (shared with MCP).
+func envCheckErr(rep env.Report) error {
+	if !rep.Failed() {
+		return nil
+	}
+	return apperr.New(apperr.CodeCheckFailed, "%d problem(s) found", rep.Problems)
 }

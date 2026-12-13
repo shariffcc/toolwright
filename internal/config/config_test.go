@@ -117,3 +117,15 @@ func TestEditorCommand(t *testing.T) {
 	_, err = EditorCommand(env(nil), none)
 	assert.Error(t, err)
 }
+
+func TestMCPMaxOutput(t *testing.T) {
+	cfg := Default()
+	assert.Equal(t, 32<<10, cfg.MCPMaxOutput())
+	for _, bad := range []string{"lots", "512", "128M"} {
+		cfg.MCP.MaxOutput = bad
+		assert.Error(t, cfg.Validate(), bad)
+	}
+	cfg.MCP.MaxOutput = "1M"
+	require.NoError(t, cfg.Validate())
+	assert.Equal(t, 1<<20, cfg.MCPMaxOutput())
+}

@@ -33,34 +33,15 @@ func newDiskCmd(a *app) *cobra.Command {
 		Example: "  tw disk\n  tw disk ~/projects --min-size 500M\n  tw disk --older-than 30d --json",
 		Args:    usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			opts := disk.Options{Top: top}
+			path := ""
 			if len(args) == 1 {
-				opts.Path = a.id.ExpandHome(args[0])
+				path = args[0]
 			}
-			if minSize != "" {
-				n, err := units.ParseSize(minSize)
-				if err != nil {
-					return apperr.Usage("--min-size: %s", err.Error())
-				}
-				opts.MinSize = n
+			opts, err := a.diskOptions(path, top, minSize, olderThan)
+			if err != nil {
+				return err
 			}
-			if olderThan != "" {
-				d, err := units.ParseDuration(olderThan)
-				if err != nil {
-					return apperr.Usage("--older-than: %s", err.Error())
-				}
-				opts.OlderThan = d
-			}
-			if top < 1 {
-				return apperr.Usage("--top must be at least 1")
-			}
-
-			deps := disk.Deps{
-				FS:       a.fs,
-				Runner:   a.runner,
-				Docker:   dockerx.New(dockerx.SocketFromEnv(a.getenv)),
-				Identity: a.id,
-			}
+			deps := a.diskDeps()
 			stop := a.out.Spinner("measuring disk usage")
 			rep, err := disk.Scan(cmd.Context(), deps, opts)
 			stop()
@@ -82,6 +63,42 @@ func newDiskCmd(a *app) *cobra.Command {
 	f.StringVar(&minSize, "min-size", "", "hide entries smaller than this (e.g. 100M, 1G)")
 	f.StringVar(&olderThan, "older-than", "", "only show space hogs unchanged for this long (e.g. 30d)")
 	return cmd
+}
+
+// diskOptions validates the scan options shared by `tw disk` and the MCP
+// disk tool. path "" means the home directory.
+func (a *app) diskOptions(path string, top int, minSize, olderThan string) (disk.Options, error) {
+	opts := disk.Options{Top: top}
+	if path != "" {
+		opts.Path = a.id.ExpandHome(path)
+	}
+	if minSize != "" {
+		n, err := units.ParseSize(minSize)
+		if err != nil {
+			return opts, apperr.Usage("--min-size: %s", err.Error())
+		}
+		opts.MinSize = n
+	}
+	if olderThan != "" {
+		d, err := units.ParseDuration(olderThan)
+		if err != nil {
+			return opts, apperr.Usage("--older-than: %s", err.Error())
+		}
+		opts.OlderThan = d
+	}
+	if top < 1 {
+		return opts, apperr.Usage("--top must be at least 1")
+	}
+	return opts, nil
+}
+
+func (a *app) diskDeps() disk.Deps {
+	return disk.Deps{
+		FS:       a.fs,
+		Runner:   a.runner,
+		Docker:   dockerx.New(dockerx.SocketFromEnv(a.getenv)),
+		Identity: a.id,
+	}
 }
 
 // candidates are the paths offered for deletion: hogs first, then the

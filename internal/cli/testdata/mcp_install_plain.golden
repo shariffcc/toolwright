@@ -1,0 +1,17 @@
+Add Toolwright to Claude Code:
+
+  claude mcp add toolwright -- tw mcp
+
+Other MCP clients: add this to their JSON config:
+
+{
+  "mcpServers": {
+    "toolwright": {
+      "command": "tw",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
+

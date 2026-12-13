@@ -23,4 +23,9 @@ journal_keep = "7d"
 domains = []
 # Exit with code 3 if a certificate expires within this many days.
 warn_days = 14
+
+[mcp]
+# Largest result one "tw mcp" tool call returns. Bigger results are cut
+# (longest list first) and marked "truncated". Between 1K and 64M.
+max_output = "32K"
 `

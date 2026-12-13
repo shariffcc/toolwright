@@ -145,6 +145,7 @@ func newRootCmd(a *app) *cobra.Command {
 		newEnvCmd(a),
 		newDiskCmd(a),
 		newCleanCmd(a),
+		newMCPCmd(a),
 	)
 	return root
 }

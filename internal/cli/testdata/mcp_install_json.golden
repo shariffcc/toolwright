@@ -1,0 +1,15 @@
+{
+  "client": "claude",
+  "command": "claude mcp add toolwright -- toolwright mcp --offline",
+  "config": {
+    "mcpServers": {
+      "toolwright": {
+        "command": "toolwright",
+        "args": [
+          "mcp",
+          "--offline"
+        ]
+      }
+    }
+  }
+}

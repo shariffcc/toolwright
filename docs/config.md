@@ -37,4 +37,12 @@ domains = ["example.com"]        # used by tw ssl when no domains are given
 warn_days = 14
 ```
 
-Durations accept `s`, `m`, `h`, `d` and `w`.
+## Settings (v1.1)
+
+```toml
+[mcp]
+max_output = "32K"               # largest result of one tw mcp tool call (1K to 64M)
+```
+
+Durations accept `s`, `m`, `h`, `d` and `w`. Sizes accept `K`, `M`, `G`
+and `T`.

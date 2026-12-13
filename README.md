@@ -75,6 +75,7 @@ Then run `tw` to see every command. Shell completion for bash, zsh and fish: see
 | [`tw repos [dir]`](docs/repos.md) | Status of all your git repos; `tw repos pull` updates the clean ones |
 | [`tw env [dir]`](docs/env.md) | Check `.env` against `.env.example`, and catch secrets before you commit |
 | [`tw ssl <domain>`](docs/ssl.md) | Certificate expiry, issuer, chain and TLS version |
+| [`tw mcp`](docs/mcp.md) | Let AI agents (Claude Code and other MCP clients) inspect this machine with read-only tools |
 | [`tw doctor`](docs/doctor.md) | Check your setup and suggest fixes |
 | [`tw config`](docs/config.md) | Create, show or edit the config file (optional) |
 | [`tw version`](docs/version.md) | Version and build information |
@@ -248,6 +249,19 @@ With `--json`, every command prints the same shape, so scripts and AI agents can
 ```
 
 On failure, `ok` is `false` and `error` holds a stable `code` and a `message`.
+
+`tw mcp` serves the read-only commands to AI agents over MCP, with the same
+envelope as results. Nothing it exposes kills, deletes, writes or runs
+anything, and every call is written to the audit log:
+
+```console
+$ tw mcp install claude
+Add Toolwright to Claude Code:
+
+  claude mcp add toolwright -- tw mcp
+...
+$ claude mcp add toolwright -- tw mcp
+```
 
 <details>
 <summary>Exit codes</summary>

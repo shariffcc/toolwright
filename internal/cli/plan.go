@@ -128,19 +128,10 @@ func renderResults(r *output.Renderer, p confirm.Plan, o confirm.Outcome) {
 // auditRecorder appends each executed action to the audit log. A failure to
 // write the log is reported once as a warning; it never blocks the action.
 func (a *app) auditRecorder(tool string) confirm.Recorder {
-	if a.idErr != nil {
+	w := a.auditWriter()
+	if w == nil {
 		return nil
 	}
-	path := filepath.Join(a.id.StateDir(a.getenv), "toolwright", "audit.jsonl")
-	var owner *audit.Owner
-	if a.id.SudoUser != "" {
-		uid, err1 := strconv.Atoi(a.getenv("SUDO_UID"))
-		gid, err2 := strconv.Atoi(a.getenv("SUDO_GID"))
-		if err1 == nil && err2 == nil {
-			owner = &audit.Owner{UID: uid, GID: gid}
-		}
-	}
-	w := audit.NewWriter(path, owner)
 	warned := false
 	return func(act confirm.Action, res confirm.Result) {
 		err := w.Write(audit.Entry{
@@ -153,6 +144,24 @@ func (a *app) auditRecorder(tool string) confirm.Recorder {
 			a.out.Warn("could not write audit log: %v", err)
 		}
 	}
+}
+
+// auditWriter returns the writer for the user's audit log, or nil when the
+// user could not be determined.
+func (a *app) auditWriter() *audit.Writer {
+	if a.idErr != nil {
+		return nil
+	}
+	path := filepath.Join(a.id.StateDir(a.getenv), "toolwright", "audit.jsonl")
+	var owner *audit.Owner
+	if a.id.SudoUser != "" {
+		uid, err1 := strconv.Atoi(a.getenv("SUDO_UID"))
+		gid, err2 := strconv.Atoi(a.getenv("SUDO_GID"))
+		if err1 == nil && err2 == nil {
+			owner = &audit.Owner{UID: uid, GID: gid}
+		}
+	}
+	return audit.NewWriter(path, owner)
 }
 
 // huhPrompter asks questions with charm's huh forms, drawn on stderr so that

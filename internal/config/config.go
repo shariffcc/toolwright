@@ -17,13 +17,14 @@ import (
 	"github.com/shariffcc/toolwright/internal/units"
 )
 
-// Config is the typed form of config.toml. Only v1.0 sections are defined;
-// unknown sections (e.g. [monitor] from later versions) are ignored, so a
-// newer config file still works with an older tw.
+// Config is the typed form of config.toml. Unknown sections (e.g. [monitor]
+// from later versions) are ignored, so a newer config file still works with
+// an older tw.
 type Config struct {
 	General General `toml:"general" json:"general"`
 	Clean   Clean   `toml:"clean" json:"clean"`
 	SSL     SSL     `toml:"ssl" json:"ssl"`
+	MCP     MCP     `toml:"mcp" json:"mcp"` // v1.1
 }
 
 // General holds settings shared by many commands.
@@ -44,6 +45,12 @@ type SSL struct {
 	WarnDays int      `toml:"warn_days" json:"warn_days"`
 }
 
+// MCP configures `tw mcp`.
+type MCP struct {
+	// MaxOutput caps one tool result ("32K"); larger results are cut.
+	MaxOutput string `toml:"max_output" json:"max_output"`
+}
+
 // Default returns the built-in configuration used when no file exists.
 func Default() Config {
 	return Config{
@@ -59,7 +66,17 @@ func Default() Config {
 			Domains:  []string{},
 			WarnDays: 14,
 		},
+		MCP: MCP{
+			MaxOutput: "32K",
+		},
 	}
+}
+
+// MCPMaxOutput returns mcp.max_output in bytes. Validate has already
+// checked it parses and fits in an int.
+func (c Config) MCPMaxOutput() int {
+	n, _ := units.ParseSize(c.MCP.MaxOutput)
+	return int(n)
 }
 
 // NodeModulesAge returns clean.node_modules_older_than as a duration.
@@ -88,6 +105,11 @@ func (c Config) Validate() error {
 	}
 	if c.SSL.WarnDays < 0 {
 		return fmt.Errorf("ssl.warn_days must be >= 0 (got %d)", c.SSL.WarnDays)
+	}
+	if n, err := units.ParseSize(c.MCP.MaxOutput); err != nil {
+		return fmt.Errorf("mcp.max_output: %w", err)
+	} else if n < 1<<10 || n > 64<<20 {
+		return fmt.Errorf("mcp.max_output must be between 1K and 64M (got %q)", c.MCP.MaxOutput)
 	}
 	return nil
 }
