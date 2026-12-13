@@ -94,7 +94,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 func newRootCmd(a *app) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "tw",
-		Short: "Sharp tools for your shell",
+		Short: "Everyday Debian tools in one command",
 		Long: "Toolwright (tw) is an offline-first CLI that bundles everyday system,\n" +
 			"network, dev and ops tools for Debian/Ubuntu.",
 		Version: version.Short(),

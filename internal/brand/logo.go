@@ -147,5 +147,5 @@ var (
 const (
 	Name     = "toolwright"
 	Wordmark = "ToolWright"
-	Tagline  = "Sharp tools for your shell."
+	Tagline  = "Everyday Debian tools in one command."
 )

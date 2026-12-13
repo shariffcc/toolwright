@@ -1,6 +1,6 @@
 # Toolwright: Project Plan
 
-> **Sharp tools for your shell.**
+> **Everyday Debian tools in one command.**
 > One fast, offline-first CLI that bundles everyday system, network, dev and ops tools for Debian/Ubuntu, usable by humans and safely by AI agents.
 
 - **Binary:** `tw` (plus a `toolwright` alias for systems where `tw` is already taken)

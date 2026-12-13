@@ -76,16 +76,22 @@ func LogoScene() Scene {
 // the tagline centered under the wordmark. One unit is one output pixel.
 func SocialScene() Scene {
 	const w, h = 1280, 640
-	const unit, tagUnit, gap = 14, 4, 40
+	const unit, gap = 14, 40
 	p := LogoPicture()
 	logoW, logoH := p.W*unit, p.H*unit
+	// The tagline uses the biggest pixel size (up to 4) that still fits
+	// under the wordmark.
+	tagUnit := 4
+	tagW := func() int { return (len([]rune(Tagline))*(glyphW+1) - 1) * tagUnit }
+	for tagUnit > 1 && tagW() > wordW()*unit {
+		tagUnit--
+	}
 	tagH := glyphH * tagUnit
 
 	x, y := (w-logoW)/2, (h-logoH-gap-tagH)/2
 	s := Scene{W: w, H: h}
 	s.addPicture(p, x, y, unit)
-	tagW := (len([]rune(Tagline))*(glyphW+1) - 1) * tagUnit
-	tagX := x + wordX*unit + (wordW()*unit-tagW)/2 // centered under the wordmark
+	tagX := x + wordX*unit + (wordW()*unit-tagW())/2 // centered under the wordmark
 	s.addText(Tagline, tagX, y+logoH+gap, tagUnit, Paint{Role: RoleMuted})
 	return s
 }

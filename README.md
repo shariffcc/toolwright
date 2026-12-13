@@ -5,39 +5,88 @@
   </picture>
 </p>
 
-<p align="center"><b>Sharp tools for your shell.</b></p>
+<p align="center"><b>Everyday Debian tools in one command.</b></p>
 
 <p align="center">
-  <a href="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml"><img src="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/shariffcc/toolwright/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <img alt="Debian 12" src="https://img.shields.io/badge/Debian-12-E95420?style=flat-square">
+  <img alt="Ubuntu 24.04" src="https://img.shields.io/badge/Ubuntu-24.04-F4834F?style=flat-square">
+  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-77216F?style=flat-square">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-AEA79F?style=flat-square"></a>
 </p>
 
-Toolwright (`tw`) is one fast, offline-first CLI that bundles everyday system,
-network, dev and ops tools for Debian and Ubuntu. It is built for humans and,
-safely, for AI agents: every command can print a stable JSON envelope, and
-anything that deletes or kills shows a plan first and supports `--dry-run`.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#safety">Safety</a> ·
+  <a href="#scripts-and-ai-agents">Scripts &amp; AI agents</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-> **Status:** v0.1 is feature-complete and being tested; the first release is
-> coming soon. See [PLAN.md](PLAN.md) for the spec and roadmap.
+**ToolWright** (`tw`) is one small program for the everyday jobs on a Debian or Ubuntu machine: see what's using a port, why the disk is full, which repos have unpushed work, or when a certificate expires. It works offline, with no setup.
 
-## Commands (v0.1)
+Anything that deletes or stops something shows you a plan first and asks before it acts. `--dry-run` shows the plan and changes nothing.
 
-| Command | What it does | Docs |
-|---|---|---|
-| `tw sys` | Host, CPU, memory, swap, disks, temperature and battery at a glance, with warnings | [sys](docs/sys.md) |
-| `tw ports [port]` | Listening sockets with their process, user and docker container | [ports](docs/ports.md) |
-| `tw ports kill <port>` | Safely stop what holds a port (never PID 1, kernel threads or containers) | [ports](docs/ports.md) |
-| `tw disk [path]` | What is using space, known space hogs, interactive delete | [disk](docs/disk.md) |
-| `tw clean` | Reclaim space from apt, journal, old kernels, snaps, Docker, `node_modules`, caches | [clean](docs/clean.md) |
-| `tw repos [dir]` | Status of every git repo under your project roots; `tw repos pull` fast-forwards clean ones | [repos](docs/repos.md) |
-| `tw env [dir]` | `.env` vs `.env.example`, git-ignore/tracked checks, staged secret scan; pre-commit hook | [env](docs/env.md) |
-| `tw ssl <domain...>` | Certificate expiry, issuer, chain, SANs and TLS version (exit 3 when expiring) | [ssl](docs/ssl.md) |
-| `tw doctor` | Checks the environment (OS, config, sudo, Docker, tools) and suggests fixes | [doctor](docs/doctor.md) |
-| `tw config init\|path\|show\|edit` | Manage the TOML config file | [config](docs/config.md) |
-| `tw completion bash\|zsh\|fish` | Shell completion scripts | [completion](docs/completion.md) |
-| `tw version` | Version and build information | [version](docs/version.md) |
+> **Status:** v0.1 is feature-complete and being tested. The first release is coming soon.
+
+## Install
+
+`.deb` packages (amd64 and arm64) will come with the first release. Until then:
+
+```sh
+go install github.com/shariffcc/toolwright/cmd/tw@latest    # needs Go 1.27+
+```
+
+or build from source:
+
+```sh
+git clone https://github.com/shariffcc/toolwright.git && cd toolwright
+make build && sudo install bin/tw /usr/local/bin/tw
+```
+
+Then run `tw` to see every command. Shell completion for bash, zsh and fish: see [docs/completion.md](docs/completion.md).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| [`tw sys`](docs/sys.md) | Host, CPU, memory, disks, temperature and battery at a glance |
+| [`tw ports`](docs/ports.md) | What is listening on which port, with its process, user and Docker container |
+| [`tw ports kill <port>`](docs/ports.md) | Safely stop whatever holds a port |
+| [`tw disk [path]`](docs/disk.md) | What is using space, with known space hogs; pick what to delete |
+| [`tw clean`](docs/clean.md) | Free space: apt cache, old logs, old kernels, snaps, Docker, `node_modules`, caches |
+| [`tw repos [dir]`](docs/repos.md) | Status of all your git repos; `tw repos pull` updates the clean ones |
+| [`tw env [dir]`](docs/env.md) | Check `.env` against `.env.example`, and catch secrets before you commit |
+| [`tw ssl <domain>`](docs/ssl.md) | Certificate expiry, issuer, chain and TLS version |
+| [`tw doctor`](docs/doctor.md) | Check your setup and suggest fixes |
+| [`tw config`](docs/config.md) | Create, show or edit the config file (optional) |
+| [`tw version`](docs/version.md) | Version and build information |
 
 ## Examples
+
+```console
+$ tw ports
+PROTO  ADDRESS    PORT  PID  PROCESS   USER      CONTAINER
+udp    0.0.0.0    53    300  dnsmasq   root      -
+tcp    127.0.0.1  5432  200  postgres  postgres  -
+tcp    0.0.0.0    8080  -    ?         root      web
+```
+
+```console
+$ tw clean --dry-run
+Plan: clean up journal, docker, caches
+#  ACTION                                                 TARGET                       SIZE       STATUS
+1  Delete journal logs older than 7d                      journalctl --vacuum-time=7d  8.0 MiB    needs sudo
+2  Remove 25 dangling (untagged, unused) docker image(s)  docker image prune           1.6 GiB    ready
+3  Remove unused docker build cache                       docker builder prune         3.3 GiB    ready
+4  Delete the Go build cache (~/.cache/go-build)          /home/you/.cache/go-build    651.8 MiB  ready
+Estimated space freed: 5.5 GiB
+· dry run: nothing was changed
+```
+
+<details>
+<summary>More examples: sys, repos, env, ssl</summary>
 
 ```console
 $ tw sys
@@ -52,27 +101,6 @@ box · Debian GNU/Linux 12 (bookworm)
 
 MOUNT  FS    SIZE       USED       FREE      USE%
 /      ext4  500.0 GiB  460.0 GiB  40.0 GiB  92%
-```
-
-```console
-$ tw ports
-PROTO  ADDRESS    PORT  PID  PROCESS   USER      CONTAINER
-udp    0.0.0.0    53    300  dnsmasq   root      -
-tcp    127.0.0.1  5432  200  postgres  postgres  -
-tcp    0.0.0.0    8080  -    ?         root      web
-```
-
-```console
-$ tw clean --dry-run
-· needs root: journal (run `sudo tw clean --only journal`)
-Plan: clean up journal, docker, caches
-#  ACTION                                                 TARGET                       SIZE       STATUS
-1  Delete journal logs older than 7d                      journalctl --vacuum-time=7d  8.0 MiB    needs sudo
-2  Remove 25 dangling (untagged, unused) docker image(s)  docker image prune           1.6 GiB    ready
-3  Remove unused docker build cache                       docker builder prune         3.3 GiB    ready
-4  Delete the Go build cache (~/.cache/go-build)          /home/you/.cache/go-build    651.8 MiB  ready
-Estimated space freed: 5.5 GiB
-· dry run: nothing was changed
 ```
 
 ```console
@@ -105,58 +133,31 @@ example.com      ok        73    2027-02-22  Example CA  TLS 1.3
 old.example.com  expiring  5     2027-02-22  Example CA  TLS 1.2
 tw: 1 of 2 certificate(s) need attention
 ```
+</details>
 
-`tw disk` and `tw doctor` examples are in their docs pages.
+## Safety
 
-## Install
+Every command that deletes, stops or overwrites something:
 
-Debian packages (`.deb` for amd64 and arm64) will be attached to the first
-GitHub release. Until then, install with Go or build from source.
+1. prints a plan of exactly what it will do,
+2. stops there with `--dry-run`,
+3. asks before acting (`--yes` skips the question; the plan is still printed),
+4. refuses instead of hanging when there is no terminal to ask on,
+5. logs each action to `~/.local/state/toolwright/`.
 
-**With Go** (1.27+):
+`tw ports kill` never touches PID 1, kernel threads or containers. `tw disk` and `tw clean` refuse system folders and mount points. With `sudo`, paths like your home and caches still point to your user, not `/root`.
 
-```bash
-go install github.com/shariffcc/toolwright/cmd/tw@latest
-```
-
-**From source:**
-
-```bash
-git clone https://github.com/shariffcc/toolwright.git
-cd toolwright
-make build          # -> bin/tw
-sudo install bin/tw /usr/local/bin/tw
-```
-
-Shell completion:
-
-```bash
-tw completion bash | sudo tee /etc/bash_completion.d/tw >/dev/null
-tw completion zsh  > "${fpath[1]}/_tw"
-tw completion fish > ~/.config/fish/completions/tw.fish
-```
-
-The `.deb` installs `tw` and a `toolwright` alias, so if another tool already
-owns `tw` on your system you can use `toolwright` instead.
-
-## Global flags
+## Scripts and AI agents
 
 | Flag | Meaning |
 |---|---|
-| `--json` | Machine-readable JSON on stdout (no colors, no spinners) |
-| `--plain` | No colors or box drawing (for piping) |
+| `--json` | JSON on stdout, no colors |
+| `--plain` | No colors or box drawing |
 | `--dry-run` | Show what would happen, change nothing |
-| `-y, --yes` | Skip confirmations (the plan is still printed) |
+| `-y, --yes` | Don't ask for confirmation |
 | `-q, --quiet` | Errors only |
-| `-v, --verbose` | Debug logs on stderr |
-| `--config <path>` | Use another config file |
 
-Data goes to stdout and human messages go to stderr. `NO_COLOR` is respected,
-and output switches to plain automatically when stdout is not a terminal.
-
-## Scripting and AI agents
-
-With `--json`, every command prints the same envelope:
+With `--json`, every command prints the same shape, so scripts and AI agents can rely on it:
 
 ```json
 {
@@ -169,57 +170,35 @@ With `--json`, every command prints the same envelope:
 }
 ```
 
-On failure `ok` is `false` and `error` is `{"code": "...", "message": "..."}`,
-where `code` is a stable identifier that maps to the exit code:
+On failure, `ok` is `false` and `error` holds a stable `code` and a `message`.
+
+<details>
+<summary>Exit codes</summary>
 
 | Exit | Code | Meaning |
 |---|---|---|
 | 0 | | Success |
 | 1 | `internal` | General error |
-| 2 | `usage` | Bad usage or invalid arguments |
-| 3 | `check_failed` | A check failed (for example `tw ssl`, `tw env`); useful in CI |
-| 4 | `permission_denied` | Permission denied (try `sudo`) |
-| 5 | `aborted`, `confirmation_required` | Aborted at the prompt, or confirmation needed but not possible |
+| 2 | `usage` | Bad usage or arguments |
+| 3 | `check_failed` | A check failed (`tw ssl`, `tw env`): handy in CI |
+| 4 | `permission_denied` | Needs more permissions (try `sudo`) |
+| 5 | `aborted`, `confirmation_required` | Cancelled, or needed a confirmation it couldn't ask for |
+</details>
 
-### Safety
+## Good to know
 
-Commands that delete, kill or overwrite something always:
+- **Made for Debian 12 and Ubuntu 24.04**, and tested on both. Most commands work on any Linux; the apt parts of `tw clean` need a Debian-based system. macOS and Windows aren't supported.
+- **Works from any shell** (bash, zsh, fish, sh): `tw` is a single program, not a shell plugin.
+- **No config needed.** `tw config init` writes a commented file to `~/.config/toolwright/config.toml` if you want to change defaults.
+- **Plays well with pipes.** Output turns plain when it isn't going to a terminal, and `NO_COLOR` is respected.
+- If another program already uses the name `tw`, the `.deb` also installs it as `toolwright`.
 
-1. build a plan and print it,
-2. stop there with `--dry-run`,
-3. ask for confirmation unless `--yes` is given,
-4. refuse with exit 5 instead of hanging when there is no terminal to ask on,
-5. report the result of each action and append it to an audit log in
-   `~/.local/state/toolwright/`.
+## Contributing
 
-When run with `sudo`, user paths (home, caches, config) resolve to the user who
-ran `sudo`, not `/root`.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and add a command. The full design is in [PLAN.md](PLAN.md).
 
-## Configuration
+## Credits and license
 
-`tw config init` writes a commented config file to
-`~/.config/toolwright/config.toml`. Everything works without one.
+Made by [Sharif](https://github.com/shariffcc). Built with [Cobra](https://github.com/spf13/cobra), [Lip Gloss and Huh](https://github.com/charmbracelet), [gopsutil](https://github.com/shirou/gopsutil) and [go-toml](https://github.com/pelletier/go-toml).
 
-```bash
-tw config init    # create the file
-tw config show    # print the effective config
-tw config edit    # open it in $EDITOR
-```
-
-## Development
-
-```bash
-make build              # build bin/tw
-make test               # unit tests
-make check              # build, vet, lint (Docker) and tests
-make brand              # regenerate logo and icons in assets/brand/
-make test-integration   # run every command (incl. kill/delete) in Debian 12 and Ubuntu 24.04 containers
-make release-snapshot   # .deb and archives in dist/ (Docker)
-make test-deb           # install the .deb in Debian 12 and Ubuntu 24.04 containers
-```
-
-The layout and conventions are described in [PLAN.md](PLAN.md).
-
-## License
-
-[MIT](LICENSE)
+ToolWright is free software under the [MIT license](LICENSE).
