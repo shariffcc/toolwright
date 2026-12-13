@@ -139,6 +139,12 @@ func newRootCmd(a *app) *cobra.Command {
 		newCompletionCmd(a),
 		newDoctorCmd(a),
 		newSysCmd(a),
+		newPortsCmd(a),
+		newSSLCmd(a),
+		newReposCmd(a),
+		newEnvCmd(a),
+		newDiskCmd(a),
+		newCleanCmd(a),
 	)
 	return root
 }

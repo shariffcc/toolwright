@@ -1,0 +1,10 @@
+/home/you/api · template: .env.example
+  files: .env (3 keys)
+
+✗ .env  PORT is in .env.example but missing from .env
+    → add PORT=... to .env
+✗ .env:2  API_KEY is empty
+    → set a value for API_KEY in .env
+· .env:3  DEBUG is not in .env.example
+
+✗ 2 problem(s)

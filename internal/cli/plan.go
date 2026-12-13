@@ -142,6 +142,10 @@ func (a *app) auditRecorder(tool string) confirm.Recorder {
 type huhPrompter struct {
 	in  io.Reader
 	out io.Writer
+	// startEmpty starts the multi-select with nothing picked. By default
+	// every item starts picked (tw clean's preview is the selection); for
+	// tw disk, which lists arbitrary directories, the user must opt in.
+	startEmpty bool
 }
 
 func (h huhPrompter) Confirm(ctx context.Context, question string) (bool, error) {
@@ -159,7 +163,7 @@ func (h huhPrompter) Select(ctx context.Context, title string, actions []confirm
 		if act.Bytes > 0 {
 			label += " (" + units.FormatSize(act.Bytes) + ")"
 		}
-		opts = append(opts, huh.NewOption(label, act.ID).Selected(true))
+		opts = append(opts, huh.NewOption(label, act.ID).Selected(!h.startEmpty))
 	}
 	var ids []string
 	form := huh.NewForm(huh.NewGroup(

@@ -1,0 +1,4 @@
+PROTO  ADDRESS    PORT  PID  PROCESS   USER      CONTAINER
+udp    0.0.0.0    53    300  dnsmasq   root      -
+tcp    127.0.0.1  5432  200  postgres  postgres  -
+tcp    0.0.0.0    8080  -    ?         root      web

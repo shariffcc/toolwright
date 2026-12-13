@@ -65,6 +65,16 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, out any
 }
 
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, out any) error {
+	return c.doWith(ctx, c.http, method, path, query, out)
+}
+
+// slow returns a client without the overall timeout, sharing the same
+// transport (and so the same socket), for long operations such as prunes.
+func (c *Client) slow() *http.Client {
+	return &http.Client{Transport: c.http.Transport}
+}
+
+func (c *Client) doWith(ctx context.Context, hc *http.Client, method, path string, query url.Values, out any) error {
 	u := "http://docker" + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -73,7 +83,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	if err != nil {
 		return err
 	}
-	resp, err := c.http.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return c.dialErr(err)
 	}

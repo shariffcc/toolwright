@@ -1,0 +1,15 @@
+/home/you · 120.0 GiB in 812345 files
+DIRECTORY   SIZE      FILES
+~/projects  60.0 GiB  500000
+~/.cache    12.0 GiB  90000
+
+Space hogs (top 2 of 5) · 6.0 GiB
+KIND          PATH                         SIZE       UNCHANGED
+node_modules  ~/projects/web/node_modules  900.0 MiB  6w
+target        ~/projects/cli/target        3.0 GiB    3d
+
+System (clean with tw clean)
+CATEGORY  SIZE     CLEAN WITH
+docker    7.0 GiB  tw clean --only docker
+snaps     -        snap not found
+3 entries could not be read (try sudo)

@@ -1,0 +1,7 @@
+DOMAIN            STATUS    DAYS  EXPIRES     ISSUER            TLS
+example.com       ok        73    2027-02-22  Example CA        TLS 1.3
+old.example.com   expiring  5     2027-02-22  Example CA        TLS 1.2
+self.example.com  invalid   300   2027-02-22  self.example.com  TLS 1.3
+down.example.com  error     -     -           -                 -
+  self.example.com: x509: certificate signed by unknown authority
+  down.example.com: dial tcp: connection refused

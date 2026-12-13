@@ -1,0 +1,5 @@
+REPO  BRANCH      DIRTY      AHEAD  BEHIND  UNPUSHED  STASH  LAST COMMIT  STATUS
+api   main        -          -      -       -         -      2d ago       ok
+web   feat/login  3 (1 new)  2      -       2         1      5w ago       dirty, unpushed, stash
+old   (detached)  -          -      4       -         -      1y ago       detached, behind
+3 repo(s), 2 need attention
