@@ -51,7 +51,7 @@ nfpms:
     homepage: https://github.com/shariffcc/toolwright
     maintainer: Shariffcc <mail@shariff.cc>
     description: |-
-      Crafted tools for your terminal.
+      Sharp tools for your shell.
       Offline-first CLI bundling everyday system, network, dev and ops tools
       for Debian/Ubuntu, with JSON output for scripts and AI agents.
     license: MIT

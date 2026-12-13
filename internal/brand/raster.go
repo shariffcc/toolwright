@@ -24,17 +24,7 @@ func Raster(s Scene, theme Theme, w, h int, opaque bool) *image.NRGBA {
 	offX, offY := (w-s.W*scale)/2, (h-s.H*scale)/2
 
 	for _, r := range s.Rects {
-		var c Color
-		switch r.Role {
-		case RoleBlock:
-			c = theme.Rows[r.Row]
-		case RoleShadow:
-			c = theme.Shadow
-		case RoleText:
-			c = theme.Text
-		case RoleMuted:
-			c = theme.Muted
-		}
+		c := r.Color(theme)
 		rect := image.Rect(offX+r.X*scale, offY+r.Y*scale, offX+(r.X+r.W)*scale, offY+(r.Y+r.H)*scale)
 		draw.Draw(img, rect, image.NewUniform(rgba(c)), image.Point{}, draw.Src)
 	}

@@ -3,7 +3,6 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/shariffcc/toolwright/internal/brand"
 	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/version"
 )
@@ -15,7 +14,7 @@ func newVersionCmd(a *app) *cobra.Command {
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			v := version.Get()
-			a.printBanner(brand.Name, "v"+v.Version)
+			a.printBanner("v" + v.Version)
 			return a.emit(result{
 				Data: v,
 				Human: func(r *output.Renderer) {

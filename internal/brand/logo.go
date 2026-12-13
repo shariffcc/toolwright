@@ -1,15 +1,20 @@
 // Package brand is the single source of truth for Toolwright's logo.
 //
-// The logo is a grid of square blocks spelling "TW" with a drop shadow. Every
-// output (the terminal banner, the SVGs, the PNG/ICO icons and the social
-// preview) is generated from Mark and Palette below, so the terminal and the
-// web always match. To change the logo, edit this file and run `make brand`.
+// The logo is a small terminal window (orange frame, dark screen) with a
+// block "TW" inside, followed by a big two-tone "ToolWright" wordmark. It is
+// drawn once as a pixel picture (see picture.go); every output (the terminal
+// banner, the SVGs, the PNG/ICO icons and the social preview) is generated
+// from that picture, so the terminal and the web always match. To change the
+// logo, edit this package and run `make brand`.
 package brand
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
-// Mark is the logo grid: '#' is a block, '.' is empty. Each row gets its own
-// gradient color (see Theme.Rows), top to bottom.
+// Mark is the "TW" grid: '#' is a block, '.' is empty. Each row gets its own
+// gradient color (see markRows), top to bottom.
 var Mark = []string{
 	"######.##...##",
 	"######.##...##",
@@ -74,79 +79,73 @@ func (c Color) ANSI(trueColor bool) string {
 	return fmt.Sprintf("\x1b[38;5;%dm", c.Xterm256())
 }
 
-// Theme is the full color pattern for one background.
+// ANSIBg returns the escape sequence that sets this background color.
+func (c Color) ANSIBg(trueColor bool) string {
+	if trueColor {
+		return fmt.Sprintf("\x1b[48;2;%d;%d;%dm", c.R, c.G, c.B)
+	}
+	return fmt.Sprintf("\x1b[48;5;%dm", c.Xterm256())
+}
+
+// ramp returns n colors spread evenly along the stops, so a gradient can be
+// stretched over any number of rows without a second hand-made list.
+func ramp(stops []Color, n int) []Color {
+	lerp := func(a, b uint8, t float64) uint8 {
+		return uint8(math.Round(float64(a) + (float64(b)-float64(a))*t))
+	}
+	out := make([]Color, n)
+	for i := range out {
+		t := float64(i) / float64(max(1, n-1)) * float64(len(stops)-1)
+		k := min(int(t), len(stops)-2)
+		f := t - float64(k)
+		a, b := stops[k], stops[k+1]
+		out[i] = Color{lerp(a.R, b.R, f), lerp(a.G, b.G, f), lerp(a.B, b.B, f)}
+	}
+	return out
+}
+
+// Fixed palette. Everything inside the window sits on its own dark screen,
+// so these colors are the same on light and dark backgrounds.
+var (
+	// gradient is the one accent hue, Ubuntu-style orange (#E95420 in the
+	// middle), stepped from a light tint to a deep shade.
+	gradient = []Color{
+		RGBHex("#F9A87B"), RGBHex("#F4834F"), RGBHex("#E95420"),
+		RGBHex("#D4461A"), RGBHex("#B83A14"), RGBHex("#952E0F"),
+	}
+	frameColor  = RGBHex("#E95420") // window frame and title bar
+	screenColor = RGBHex("#2C001E") // the terminal screen
+	dotColor    = RGBHex("#FFFFFF") // title-bar buttons
+	markShadow  = RGBHex("#77216F") // TW drop shadow
+	// markRows fades TW from white to peach, one color per Mark row.
+	markRows = ramp([]Color{RGBHex("#FFFFFF"), RGBHex("#F9A87B")}, len(Mark))
+	// wordRows spreads the orange gradient over the wordmark's cap height;
+	// descender rows reuse the last color.
+	wordRows = ramp(gradient, wordCap)
+)
+
+// Theme holds the colors that depend on the background: "Tool" in the
+// wordmark, the tagline and the background itself.
 type Theme struct {
 	Name       string
-	Rows       []Color // gradient, one color per Mark row
-	Shadow     Color
-	Text       Color // wordmark
+	Text       Color // "Tool" in the wordmark
 	Muted      Color // tagline
 	Background Color
 }
 
-// gradient is the one accent hue, Ubuntu-style orange (#E95420 in the
-// middle), stepped from a light tint to a deep shade. It is identical in
-// every theme: only shadow, text and background adapt.
-var gradient = []Color{
-	RGBHex("#F9A87B"), RGBHex("#F4834F"), RGBHex("#E95420"),
-	RGBHex("#D4461A"), RGBHex("#B83A14"), RGBHex("#952E0F"),
-}
-
-// Themes. Terminal is used for the banner; Dark/Light for web assets.
-// Dark uses the aubergine of Ubuntu's terminal as its background.
+// Themes. Terminal is used for the banner (where "Tool" uses the terminal's
+// own foreground color); Dark/Light are for web assets. Dark uses the
+// aubergine of Ubuntu's terminal as its background.
 var (
-	Terminal = Theme{Name: "terminal", Rows: gradient,
-		Shadow: RGBHex("#5E2750"), Text: RGBHex("#FFFFFF"), Muted: RGBHex("#AEA79F")}
-	Dark = Theme{Name: "dark", Rows: gradient,
-		Shadow: RGBHex("#5E2750"), Text: RGBHex("#FFFFFF"), Muted: RGBHex("#AEA79F"), Background: RGBHex("#300A24")}
-	Light = Theme{Name: "light", Rows: gradient,
-		Shadow: RGBHex("#D9D4CF"), Text: RGBHex("#2C001E"), Muted: RGBHex("#5C5C5C"), Background: RGBHex("#FFFFFF")}
+	Terminal = Theme{Name: "terminal", Text: RGBHex("#F7F7F7"), Muted: RGBHex("#AEA79F")}
+	Dark     = Theme{Name: "dark", Text: RGBHex("#F7F7F7"), Muted: RGBHex("#AEA79F"), Background: RGBHex("#300A24")}
+	Light    = Theme{Name: "light", Text: RGBHex("#2C001E"), Muted: RGBHex("#5C5C5C"), Background: RGBHex("#FFFFFF")}
 )
 
-// Tagline is used by the banner and the social preview.
+// Brand text. Name is the command and package name; Wordmark is how the
+// logo spells it.
 const (
-	Name    = "toolwright"
-	Tagline = "Crafted tools for your terminal."
+	Name     = "toolwright"
+	Wordmark = "ToolWright"
+	Tagline  = "Sharp tools for your shell."
 )
-
-// CellKind says what to draw in a grid cell.
-type CellKind int
-
-// Cell kinds.
-const (
-	Empty CellKind = iota
-	Block
-	Shadow
-)
-
-// Cell is one square of the rendered mark.
-type Cell struct {
-	Kind CellKind
-	Row  int // Mark row of the block (selects the gradient color)
-}
-
-// MarkCells returns the mark as a grid including its drop shadow: a shadow
-// cell sits one step down-right of every block, wherever that spot is empty.
-// The result is one row and one column larger than Mark.
-func MarkCells(withShadow bool) [][]Cell {
-	h, w := len(Mark), len(Mark[0])
-	if withShadow {
-		h, w = h+1, w+1
-	}
-	isBlock := func(r, c int) bool {
-		return r >= 0 && r < len(Mark) && c >= 0 && c < len(Mark[r]) && Mark[r][c] == '#'
-	}
-	grid := make([][]Cell, h)
-	for r := range grid {
-		grid[r] = make([]Cell, w)
-		for c := range grid[r] {
-			switch {
-			case isBlock(r, c):
-				grid[r][c] = Cell{Kind: Block, Row: r}
-			case withShadow && isBlock(r-1, c-1):
-				grid[r][c] = Cell{Kind: Shadow}
-			}
-		}
-	}
-	return grid
-}

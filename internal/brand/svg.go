@@ -25,25 +25,22 @@ func SVG(s Scene, style SVGStyle, opaque bool) []byte {
 		theme = Dark
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges" role="img" aria-label="Toolwright">`+"\n",
-		s.W, s.H, s.W, s.H)
-	b.WriteString("<title>Toolwright</title>\n")
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges" role="img" aria-label="%s">`+"\n",
+		s.W, s.H, s.W, s.H, Wordmark)
+	fmt.Fprintf(&b, "<title>%s</title>\n", Wordmark)
 	if style == SVGAuto {
-		fmt.Fprintf(&b, "<style>.s{fill:%s}.t{fill:%s}.m{fill:%s}.bg{fill:%s}"+
-			"@media (prefers-color-scheme:dark){.s{fill:%s}.t{fill:%s}.m{fill:%s}.bg{fill:%s}}</style>\n",
-			Light.Shadow.Hex(), Light.Text.Hex(), Light.Muted.Hex(), Light.Background.Hex(),
-			Dark.Shadow.Hex(), Dark.Text.Hex(), Dark.Muted.Hex(), Dark.Background.Hex())
+		fmt.Fprintf(&b, "<style>.t{fill:%s}.m{fill:%s}.bg{fill:%s}"+
+			"@media (prefers-color-scheme:dark){.t{fill:%s}.m{fill:%s}.bg{fill:%s}}</style>\n",
+			Light.Text.Hex(), Light.Muted.Hex(), Light.Background.Hex(),
+			Dark.Text.Hex(), Dark.Muted.Hex(), Dark.Background.Hex())
 	}
 	if opaque {
 		fmt.Fprintf(&b, `<rect width="%d" height="%d" %s/>`+"\n", s.W, s.H, fill(style, "bg", theme.Background))
 	}
 	for _, r := range s.Rects {
-		var attr string
+		// Only the text roles depend on the theme; everything else is fixed.
+		attr := fmt.Sprintf(`fill="%s"`, r.Color(theme).Hex())
 		switch r.Role {
-		case RoleBlock:
-			attr = fmt.Sprintf(`fill="%s"`, theme.Rows[r.Row].Hex()) // gradient is theme-independent
-		case RoleShadow:
-			attr = fill(style, "s", theme.Shadow)
 		case RoleText:
 			attr = fill(style, "t", theme.Text)
 		case RoleMuted:

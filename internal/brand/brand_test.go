@@ -23,7 +23,33 @@ func TestMarkIsRectangular(t *testing.T) {
 	for i, row := range Mark {
 		assert.Len(t, row, len(Mark[0]), "row %d", i)
 	}
-	assert.Len(t, Terminal.Rows, len(Mark), "one gradient color per row")
+	assert.Len(t, markRows, len(Mark), "one gradient color per row")
+}
+
+func TestPictureLayout(t *testing.T) {
+	p := LogoPicture()
+	assert.Equal(t, 13, p.H)
+	assert.Equal(t, wordX+len(WordGrid(Wordmark)[0]), p.W)
+	assert.Equal(t, RoleNone, p.Px[0][0].Role, "rounded corner")
+	assert.Equal(t, RoleFrame, p.Px[0][1].Role)
+	assert.Equal(t, RoleDot, p.Px[1][winW-3].Role, "buttons on the right of the title bar")
+	assert.Equal(t, RoleScreen, p.Px[3][1].Role)
+	assert.Equal(t, Paint{Role: RoleMark, Row: 0}, p.Px[markY][markX])
+	assert.Equal(t, RoleShadow, p.Px[markY+len(Mark)][markX+3].Role, "shadow under the T stem")
+	assert.Equal(t, len(Mark[0]), 14, "update markX")
+	assert.Equal(t, len(Mark), 6, "update markY")
+
+	// The mark plus its shadow has the same margin on every side of the screen.
+	left, top := markX-screenX, markY-screenY
+	right := screenX + screenW - (markX + len(Mark[0]) + 1)
+	bottom := screenY + screenH - (markY + len(Mark) + 1)
+	assert.Equal(t, [2]int{left, top}, [2]int{right, bottom}, "TW centered on the screen")
+
+	// "Tool" is theme text, "Wright" the orange gradient.
+	capTop := (winH - wordCap) / 2
+	assert.Equal(t, RoleText, p.Px[capTop][wordX].Role)
+	assert.Equal(t, RoleAccent, p.Px[capTop][p.W-2].Role)
+	assert.Equal(t, winH-1-(capTop+wordCap-1), capTop, "capitals centered on the window")
 }
 
 func TestColors(t *testing.T) {
@@ -34,17 +60,23 @@ func TestColors(t *testing.T) {
 	assert.Equal(t, uint8(231), RGBHex("#FFFFFF").Xterm256())
 	assert.Equal(t, "\x1b[38;2;233;84;32m", orange.ANSI(true))
 	assert.Equal(t, "\x1b[38;5;166m", orange.ANSI(false))
+	assert.Equal(t, "\x1b[48;2;233;84;32m", orange.ANSIBg(true))
+	assert.Equal(t, "\x1b[48;5;166m", orange.ANSIBg(false))
 	assert.Panics(t, func() { RGBHex("orange") })
+
+	r := ramp(gradient, wordCap)
+	assert.Len(t, r, wordCap)
+	assert.Equal(t, gradient[0], r[0], "ramp keeps the first stop")
+	assert.Equal(t, gradient[len(gradient)-1], r[len(r)-1], "and the last")
 }
 
 func TestBannerGolden(t *testing.T) {
-	lines := []string{Name, Tagline}
-	testutil.Golden(t, "banner_unicode", []byte(Banner(BannerOptions{Unicode: true, Lines: lines})))
-	testutil.Golden(t, "banner_ascii", []byte(Banner(BannerOptions{Unicode: false, Lines: lines})))
+	testutil.Golden(t, "banner_unicode", []byte(Banner(BannerOptions{Unicode: true, Subtitle: Tagline})))
+	testutil.Golden(t, "banner_ascii", []byte(Banner(BannerOptions{Unicode: false, Subtitle: Tagline})))
 }
 
 func TestBannerFitsTerminal(t *testing.T) {
-	out := Banner(BannerOptions{Unicode: true, Lines: []string{Name, Tagline}})
+	out := Banner(BannerOptions{Unicode: true, Subtitle: Tagline})
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
 	assert.LessOrEqual(t, len(lines), 8)
 	for _, l := range lines {
@@ -53,16 +85,22 @@ func TestBannerFitsTerminal(t *testing.T) {
 }
 
 func TestBannerColor(t *testing.T) {
-	plain := Banner(BannerOptions{Unicode: true})
+	plain := Banner(BannerOptions{Unicode: true, Subtitle: "v1"})
 	assert.NotContains(t, plain, "\x1b[", "no escapes when color is off")
 
-	tc := Banner(BannerOptions{Unicode: true, Color: true, TrueColor: true})
-	assert.Contains(t, tc, Terminal.Rows[0].ANSI(true)+"██", "top row uses the first gradient color")
-	assert.Contains(t, tc, Terminal.Shadow.ANSI(true)+"░░", "shadow uses the shadow color")
+	tc := Banner(BannerOptions{Unicode: true, Color: true, TrueColor: true, Subtitle: "v1"})
+	assert.Contains(t, tc, frameColor.ANSI(true)+"▄███", "frame top edge in orange")
+	assert.Contains(t, tc, frameColor.ANSI(true)+dotColor.ANSIBg(true)+"▀", "buttons below the frame edge")
+	assert.Contains(t, tc, Terminal.Muted.ANSI(true)+"v1"+reset, "muted subtitle")
+	assert.NotContains(t, tc, Terminal.Text.ANSI(true), `"Tool" uses the terminal's default color`)
+	for _, l := range strings.Split(tc, "\n") {
+		assert.False(t, strings.Contains(l, "\x1b[") && !strings.HasSuffix(l, reset), "line leaks color: %q", l)
+	}
 
 	fallback := Banner(BannerOptions{Unicode: true, Color: true})
 	assert.Contains(t, fallback, "\x1b[38;5;")
 	assert.NotContains(t, fallback, "\x1b[38;2;", "256-color terminals get no 24-bit codes")
+	assert.NotContains(t, fallback, "\x1b[48;2;")
 }
 
 func TestTrueColorTerm(t *testing.T) {
@@ -81,10 +119,20 @@ func TestUTF8Locale(t *testing.T) {
 }
 
 func TestFontCoversBrandText(t *testing.T) {
-	for _, ch := range Name + Tagline {
+	for _, ch := range Tagline {
 		_, ok := font[ch]
 		assert.True(t, ok, "missing glyph %q", ch)
 	}
+	for _, ch := range Wordmark {
+		_, ok := wordFont[ch]
+		assert.True(t, ok, "missing wordmark glyph %q", ch)
+	}
+	for ch, g := range wordFont {
+		for r, row := range g {
+			assert.Len(t, row, len(g[0]), "wordmark glyph %q row %d", ch, r)
+		}
+	}
+	assert.Panics(t, func() { WordGrid("?") })
 	for ch, g := range font {
 		for r, row := range g {
 			assert.Len(t, row, glyphW, "glyph %q row %d", ch, r)
@@ -99,7 +147,7 @@ func TestSVGGoldenAndWellFormed(t *testing.T) {
 	for name, svg := range map[string][]byte{
 		"logo_auto.svg": SVG(LogoScene(), SVGAuto, false),
 		"logo_dark.svg": SVG(LogoScene(), SVGDark, true),
-		"icon.svg":      SVG(IconScene(20), SVGAuto, false),
+		"icon.svg":      SVG(IconScene(21), SVGAuto, false),
 	} {
 		t.Run(name, func(t *testing.T) {
 			dec := xml.NewDecoder(bytes.NewReader(svg))
@@ -120,12 +168,18 @@ func TestRasterUsesSameColors(t *testing.T) {
 	img := Raster(s, Dark, 1280, 640, true)
 	require.Equal(t, 1280, img.Bounds().Dx())
 
-	// The first block rectangle must be painted in the first gradient color.
-	first := s.Rects[0]
-	require.Equal(t, RoleBlock, first.Role)
-	r, g, b := Dark.Rows[first.Row].RGB()
-	px := img.NRGBAAt(first.X, first.Y)
-	assert.Equal(t, [3]uint8{r, g, b}, [3]uint8{px.R, px.G, px.B})
+	// Every role lands in the image with the color the SVG uses for it.
+	seen := map[Role]bool{}
+	for _, rect := range s.Rects {
+		if seen[rect.Role] {
+			continue
+		}
+		seen[rect.Role] = true
+		r, g, b := rect.Color(Dark).RGB()
+		px := img.NRGBAAt(rect.X, rect.Y)
+		assert.Equal(t, [3]uint8{r, g, b}, [3]uint8{px.R, px.G, px.B}, "role %d", rect.Role)
+	}
+	assert.Len(t, seen, int(RoleMuted), "every role except RoleNone is drawn")
 
 	// Background corner.
 	br, bg, bb := Dark.Background.RGB()

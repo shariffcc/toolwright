@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-dark.svg">
-    <img src="assets/brand/logo-light.svg" alt="Toolwright" width="476">
+    <img src="assets/brand/logo-light.svg" alt="ToolWright" width="480">
   </picture>
 </p>
 
-<p align="center"><b>Crafted tools for your terminal.</b></p>
+<p align="center"><b>Sharp tools for your shell.</b></p>
 
 <p align="center">
   <a href="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml"><img src="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml/badge.svg" alt="CI"></a>

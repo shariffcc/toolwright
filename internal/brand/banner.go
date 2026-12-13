@@ -2,63 +2,156 @@ package brand
 
 import (
 	"strings"
+	"unicode/utf8"
 )
 
 // BannerOptions control how the terminal banner is drawn.
 type BannerOptions struct {
-	Color     bool     // emit ANSI colors (false for --plain / NO_COLOR)
-	TrueColor bool     // 24-bit colors; false = nearest 256-color fallback
-	Unicode   bool     // use block characters; false = ASCII fallback
-	Lines     []string // text shown to the right of the mark, from the 3rd row
+	Color     bool   // emit ANSI colors (false for --plain / NO_COLOR)
+	TrueColor bool   // 24-bit colors; false = nearest 256-color fallback
+	Unicode   bool   // use half-block characters; false = ASCII fallback
+	Subtitle  string // muted text under the wordmark (tagline or version)
 }
 
-// Banner renders the mark with optional text to its right. Each grid cell is
-// two characters wide so blocks look square in a terminal. The result is at
-// most len(Mark)+1 lines and fits in 80 columns for short Lines.
+// Banner renders LogoPicture for a terminal. Terminal cells are about twice
+// as tall as wide, so each character shows two pixels stacked: "▀" with the
+// top pixel as foreground and the bottom one as background. The 13-pixel
+// logo becomes 7 lines and 79 columns.
+//
+// Without color, only the outline shapes are drawn (frame, TW, wordmark);
+// the screen, buttons and shadow are left blank so TW stays readable.
 func Banner(o BannerOptions) string {
-	block, shade := "██", "░░"
-	if !o.Unicode {
-		block, shade = "##", ".."
-	}
-	paint := func(c Color, s string) string {
-		if !o.Color {
-			return s
+	p := LogoPicture()
+	at := func(x, y int) Paint {
+		if y >= p.H {
+			return Paint{}
 		}
-		return c.ANSI(o.TrueColor) + s + "\x1b[0m"
+		return p.Px[y][x]
 	}
-
-	cells := MarkCells(true)
 	var b strings.Builder
-	for r, row := range cells {
-		var line strings.Builder
-		line.WriteString("  ")
-		for _, cell := range row {
-			switch cell.Kind {
-			case Block:
-				line.WriteString(paint(Terminal.Rows[cell.Row], block))
-			case Shadow:
-				line.WriteString(paint(Terminal.Shadow, shade))
-			default:
-				line.WriteString("  ")
-			}
+	for y := 0; y < p.H; y += 2 {
+		var line lineWriter
+		line.put(glyph{ch: " "}) // left margin
+		for x := range p.W {
+			line.put(o.cell(at(x, y), at(x, y+1)))
 		}
-		// Text starts on the third row so it sits beside the middle of the mark.
-		if i := r - 2; i >= 0 && i < len(o.Lines) {
-			text := o.Lines[i]
-			if o.Color {
-				if i == 0 {
-					text = "\x1b[1m" + text + "\x1b[0m" // bold name
-				} else {
-					text = paint(Terminal.Muted, text)
-				}
-			}
-			line.WriteString("   " + text)
+		if y+2 >= p.H && o.Subtitle != "" {
+			// The last line only holds the window's bottom edge, so the
+			// subtitle fits there.
+			line.trimSpaces()
+			// Center it under the wordmark (1 is the left margin).
+			x := 1 + wordX + (wordW()-utf8.RuneCountInString(o.Subtitle))/2
+			line.put(glyph{ch: strings.Repeat(" ", max(1, x-line.cols))})
+			line.put(glyph{ch: o.Subtitle, fg: o.fg(Paint{Role: RoleMuted})})
 		}
-		b.WriteString(strings.TrimRight(line.String(), " "))
+		line.end()
+		line.trimSpaces()
+		b.WriteString(line.String())
 		b.WriteByte('\n')
 	}
 	return b.String()
 }
+
+// glyph is what one terminal cell shows: text plus its color escapes ("" means
+// the terminal's default color).
+type glyph struct{ ch, fg, bg string }
+
+// lineWriter builds one banner line. It only writes an escape sequence when
+// the color changes, so a row of same-colored blocks costs one escape.
+type lineWriter struct {
+	strings.Builder
+	fg, bg string
+	cols   int // visible width
+}
+
+func (w *lineWriter) put(g glyph) {
+	if g.fg != w.fg || g.bg != w.bg {
+		w.end()
+		_, _ = w.WriteString(g.fg + g.bg)
+		w.fg, w.bg = g.fg, g.bg
+	}
+	_, _ = w.WriteString(g.ch)
+	w.cols += utf8.RuneCountInString(g.ch)
+}
+
+// end resets colors if any are active.
+func (w *lineWriter) end() {
+	if w.fg != "" || w.bg != "" {
+		_, _ = w.WriteString(reset)
+		w.fg, w.bg = "", ""
+	}
+}
+
+// trimSpaces drops trailing blank cells. They are always uncolored (put
+// resets before them), so trimming never cuts an escape sequence.
+func (w *lineWriter) trimSpaces() {
+	s := w.String()
+	t := strings.TrimRight(s, " ")
+	w.cols -= len(s) - len(t)
+	w.Reset()
+	_, _ = w.WriteString(t)
+}
+
+const reset = "\x1b[0m"
+
+// ink reports whether a pixel is drawn when the banner has no colors.
+func ink(p Paint) bool {
+	switch p.Role {
+	case RoleFrame, RoleMark, RoleText, RoleAccent:
+		return true
+	}
+	return false
+}
+
+// cell returns the glyph for one terminal cell: top pixel over bottom.
+func (o BannerOptions) cell(top, bot Paint) glyph {
+	if !o.Color || !o.Unicode {
+		t, b := ink(top), ink(bot)
+		full, upper, lower := "█", "▀", "▄"
+		if !o.Unicode {
+			full, upper, lower = "#", `"`, "."
+		}
+		if !t {
+			top = bot // color the glyph by whichever half is drawn
+		}
+		switch {
+		case t && b:
+			return glyph{ch: full, fg: o.fg(top)}
+		case t:
+			return glyph{ch: upper, fg: o.fg(top)}
+		case b:
+			return glyph{ch: lower, fg: o.fg(top)}
+		}
+		return glyph{ch: " "}
+	}
+
+	switch {
+	case top.Role == RoleNone && bot.Role == RoleNone:
+		return glyph{ch: " "}
+	case bot.Role == RoleNone:
+		return glyph{ch: "▀", fg: o.fg(top)}
+	case top.Role == RoleNone:
+		return glyph{ch: "▄", fg: o.fg(bot)}
+	case o.fg(top) == o.fg(bot):
+		return glyph{ch: "█", fg: o.fg(top)}
+	case bot.Role == RoleText:
+		// The terminal's default foreground can't be used as a background
+		// color, so draw the lower half instead.
+		return glyph{ch: "▄", fg: o.fg(bot), bg: o.bg(top)}
+	}
+	return glyph{ch: "▀", fg: o.fg(top), bg: o.bg(bot)}
+}
+
+// fg is the escape that sets a pixel's color as the foreground. "Tool" uses
+// the terminal's own text color, so it reads well on light and dark themes.
+func (o BannerOptions) fg(p Paint) string {
+	if !o.Color || p.Role == RoleText {
+		return ""
+	}
+	return p.Color(Terminal).ANSI(o.TrueColor)
+}
+
+func (o BannerOptions) bg(p Paint) string { return p.Color(Terminal).ANSIBg(o.TrueColor) }
 
 // UTF8Locale reports whether the user's locale can display Unicode, using the
 // same precedence as libc: LC_ALL, then LC_CTYPE, then LANG.

@@ -10,7 +10,7 @@ import (
 // printBanner shows the logo above `tw` (no args) and `tw version`.
 // It is decoration, so it is never printed for --json, --quiet, or when
 // stdout is not a terminal (pipes and scripts see no logo at all).
-func (a *app) printBanner(lines ...string) {
+func (a *app) printBanner(subtitle string) {
 	if a.flags.JSON || a.flags.Quiet || !isTerminal(a.stdout) {
 		return
 	}
@@ -18,7 +18,7 @@ func (a *app) printBanner(lines ...string) {
 		Color:     a.out.Mode() == output.ModeStyled,
 		TrueColor: brand.TrueColorTerm(a.getenv),
 		Unicode:   brand.UTF8Locale(a.getenv),
-		Lines:     lines,
+		Subtitle:  subtitle,
 	})
 }
 

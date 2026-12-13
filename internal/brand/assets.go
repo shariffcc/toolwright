@@ -15,15 +15,16 @@ type Asset struct {
 
 // Assets generates every brand file (see `make brand`).
 func Assets() ([]Asset, error) {
-	// Favicons (≤48px) use a tight 16-unit grid for pixel-perfect edges;
-	// big icons and the SVG get a 20-unit grid for breathing room.
-	logo, icon, bigIcon := LogoScene(), IconScene(16), IconScene(20)
+	// Icons use a 21-unit grid: one unit is one pixel at 21px, so a 32px
+	// favicon draws the window at 1x and a 48px one at 2x, always sharp.
+	// The window doesn't fit in 16px, so that size gets the bare TW mark.
+	logo, icon, tiny := LogoScene(), IconScene(21), MarkScene(16)
 	assets := []Asset{
 		{"logo.svg", SVG(logo, SVGAuto, false)},
 		{"logo-dark.svg", SVG(logo, SVGDark, false)},
 		{"logo-light.svg", SVG(logo, SVGLight, false)},
-		{"icon.svg", SVG(bigIcon, SVGAuto, false)},
-		{"banner.txt", []byte(Banner(BannerOptions{Unicode: true, Lines: []string{Name, Tagline}}))},
+		{"icon.svg", SVG(icon, SVGAuto, false)},
+		{"banner.txt", []byte(Banner(BannerOptions{Unicode: true, Subtitle: Tagline}))},
 	}
 
 	// Favicons are transparent; touch/app icons get the dark background
@@ -35,8 +36,8 @@ func Assets() ([]Asset, error) {
 		opaque bool
 	}{
 		{"favicon-32.png", icon, 32, 32, false},
-		{"apple-touch-icon.png", bigIcon, 180, 180, true},
-		{"icon-512.png", bigIcon, 512, 512, true},
+		{"apple-touch-icon.png", icon, 180, 180, true},
+		{"icon-512.png", icon, 512, 512, true},
 		{"social-preview.png", SocialScene(), 1280, 640, true},
 	}
 	for _, p := range pngs {
@@ -49,7 +50,11 @@ func Assets() ([]Asset, error) {
 
 	var sizes []*image.NRGBA
 	for _, px := range []int{16, 32, 48} {
-		sizes = append(sizes, Raster(icon, Dark, px, px, false))
+		scene := icon
+		if px < 21 {
+			scene = tiny
+		}
+		sizes = append(sizes, Raster(scene, Dark, px, px, false))
 	}
 	ico, err := ICO(sizes)
 	if err != nil {

@@ -94,7 +94,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 func newRootCmd(a *app) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "tw",
-		Short: "Crafted tools for your terminal",
+		Short: "Sharp tools for your shell",
 		Long: "Toolwright (tw) is an offline-first CLI that bundles everyday system,\n" +
 			"network, dev and ops tools for Debian/Ubuntu.",
 		Version: version.Short(),
@@ -106,7 +106,7 @@ func newRootCmd(a *app) *cobra.Command {
 		// validator and becomes a usage error (exit 2) instead of an untyped one.
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a.printBanner(brand.Name, brand.Tagline)
+			a.printBanner(brand.Tagline)
 			return cmd.Help()
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {

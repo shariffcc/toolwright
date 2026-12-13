@@ -119,8 +119,8 @@ func TestNoBannerWhenNotATerminal(t *testing.T) {
 
 func TestWriteBannerModes(t *testing.T) {
 	var colored, plain bytes.Buffer
-	writeBanner(&colored, brand.BannerOptions{Color: true, Unicode: true, Lines: []string{"toolwright"}})
-	writeBanner(&plain, brand.BannerOptions{Lines: []string{"toolwright"}})
+	writeBanner(&colored, brand.BannerOptions{Color: true, Unicode: true, Subtitle: "v1.0.0"})
+	writeBanner(&plain, brand.BannerOptions{Subtitle: "v1.0.0"})
 	assert.Contains(t, colored.String(), "\x1b[38;5;")
 	assert.NotContains(t, plain.String(), "\x1b[")
 	assert.Contains(t, plain.String(), "##", "ASCII fallback")
