@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>Everyday Debian tools in one command.</b></p>
+<p align="center"><b>All-in-one toolkit for Debian Linux.</b></p>
 
 <p align="center">
   <a href="https://github.com/shariffcc/toolwright/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/shariffcc/toolwright/ci.yml?branch=main&style=flat-square&label=CI"></a>
@@ -196,7 +196,7 @@ On failure, `ok` is `false` and `error` holds a stable `code` and a `message`.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and add a command. The full design is in [PLAN.md](PLAN.md).
+Bug reports, ideas and pull requests are welcome. To contribute code, fork the repo, make your change on a branch, and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) walks through it step by step. The full design is in [PLAN.md](PLAN.md).
 
 ## Credits and license
 

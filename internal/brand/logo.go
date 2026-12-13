@@ -148,7 +148,7 @@ var (
 const (
 	Name     = "toolwright"
 	Wordmark = "ToolWright"
-	Tagline  = "Everyday Debian tools in one command."
+	Tagline  = "All-in-one toolkit for Debian Linux."
 	RepoURL  = "github.com/shariffcc/toolwright"
 	Website  = "www.shariff.cc" // the author's site, credited in the social preview
 )
