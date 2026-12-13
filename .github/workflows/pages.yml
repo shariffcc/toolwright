@@ -1,10 +1,14 @@
 # Publishes the website (site/ plus the logo files) to GitHub Pages.
+#
+# It deploys when a release is published (not on every push to main), so
+# the site's install instructions only go live once the release they point
+# to exists. Run it by hand (workflow_dispatch) to redeploy in between; that
+# builds the site from the branch it is started on.
 name: Pages
 
 on:
-  push:
-    branches: [main]
-    paths: [site/**, assets/brand/**, Makefile, .github/workflows/pages.yml]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
