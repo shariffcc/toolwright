@@ -21,7 +21,7 @@ tw config edit
 usage error (exit 2); a missing default file just means defaults. Under
 `sudo`, the file of the user who ran `sudo` is used, not root's.
 
-## Settings (v0.1)
+## Settings (v1.0)
 
 ```toml
 [general]

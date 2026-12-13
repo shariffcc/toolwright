@@ -102,7 +102,7 @@ Estimated space freed: 1.7 GiB
 ```
 
 <details>
-<summary>More examples: sys, repos, env, ssl</summary>
+<summary>More examples: sys, disk, repos, env, ssl, doctor, config, completion, version</summary>
 
 ```console
 $ tw sys
@@ -117,6 +117,25 @@ box · Debian GNU/Linux 12 (bookworm)
 
 MOUNT  FS    SIZE       USED       FREE      USE%
 /      ext4  500.0 GiB  460.0 GiB  40.0 GiB  92%
+```
+
+```console
+$ tw disk
+/home/you · 120.0 GiB in 812345 files
+DIRECTORY   SIZE      FILES
+~/projects  60.0 GiB  500000
+~/.cache    12.0 GiB  90000
+
+Space hogs (top 2 of 5) · 6.0 GiB
+KIND          PATH                         SIZE       UNCHANGED
+node_modules  ~/projects/web/node_modules  900.0 MiB  6w
+target        ~/projects/cli/target        3.0 GiB    3d
+
+System (clean with tw clean)
+CATEGORY  SIZE     CLEAN WITH
+journal   8.0 MiB  tw clean --only journal
+snaps     -        snap not found
+docker    1.6 GiB  tw clean --only docker
 ```
 
 ```console
@@ -148,6 +167,48 @@ DOMAIN           STATUS    DAYS  EXPIRES     ISSUER      TLS
 example.com      ok        73    2027-02-22  Example CA  TLS 1.3
 old.example.com  expiring  5     2027-02-22  Example CA  TLS 1.2
 tw: 1 of 2 certificate(s) need attention
+```
+
+```console
+$ tw doctor
+CHECK                STATUS  DETAIL
+operating system     ok      Ubuntu 24.04.3 LTS
+config file          info    not created, using defaults
+audit log directory  ok      /home/you/.local/state/toolwright
+privileges           ok      user can use sudo (needed only for system items in tw clean)
+docker               ok      Docker 29.1.3 (API 1.52) at /var/run/docker.sock
+git                  ok      /usr/bin/git
+apt-get              ok      /usr/bin/apt-get
+journalctl           ok      /usr/bin/journalctl
+snap                 info    not found (used by tw disk / tw clean (old snap revisions))
+
+Suggested fixes
+  config file: tw config init
+```
+
+```console
+$ tw config path
+/home/you/.config/toolwright/config.toml
+· file does not exist yet; create it with 'tw config init'
+$ tw config init --dry-run
+· dry run: would create /home/you/.config/toolwright/config.toml
+```
+
+```console
+$ tw completion bash | sudo tee /etc/bash_completion.d/tw >/dev/null
+$ tw completion zsh > "${fpath[1]}/_tw"
+$ tw completion fish > ~/.config/fish/completions/tw.fish
+```
+
+The `.deb` already installs completions for `tw` and `toolwright`; these are for `go install` or source builds.
+
+```console
+$ tw version
+tw 1.0.0
+  commit:   1a2b3c4
+  built:    2026-12-14T10:00:00Z
+  go:       go1.27.5
+  platform: linux/amd64
 ```
 </details>
 
@@ -194,7 +255,7 @@ On failure, `ok` is `false` and `error` holds a stable `code` and a `message`.
 | Exit | Code | Meaning |
 |---|---|---|
 | 0 | | Success |
-| 1 | `internal` | General error |
+| 1 | `internal`, `not_found` | General error, or the thing to act on doesn't exist (e.g. `tw ports kill` on a port nobody uses) |
 | 2 | `usage` | Bad usage or arguments |
 | 3 | `check_failed` | A check failed (`tw ssl`, `tw env`): handy in CI |
 | 4 | `permission_denied` | Needs more permissions (try `sudo`) |

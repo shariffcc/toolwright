@@ -1,6 +1,6 @@
 // Package audit appends one JSON line per destructive action to
 // ~/.local/state/toolwright/audit.jsonl. The file is append-only: entries are
-// never rewritten. The `tw audit` viewer arrives in v0.2.
+// never rewritten. The `tw audit` viewer arrives in v1.1.
 package audit
 
 import (
@@ -15,7 +15,7 @@ import (
 // Entry is one audit record.
 type Entry struct {
 	Time   time.Time `json:"time"`
-	Caller string    `json:"caller"` // "cli" now; "mcp" from v0.2
+	Caller string    `json:"caller"` // "cli" now; "mcp" from v1.1
 	Tool   string    `json:"tool"`
 	Action string    `json:"action"` // stable action ID from the plan
 	Kind   string    `json:"kind"`

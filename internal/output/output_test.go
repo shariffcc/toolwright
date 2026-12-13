@@ -40,14 +40,14 @@ type sample struct {
 func TestEnvelopeJSON(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		var buf bytes.Buffer
-		env := NewEnvelope("ports", "0.1.0", []sample{{3000, "node"}}, nil, nil)
+		env := NewEnvelope("ports", "1.0.0", []sample{{3000, "node"}}, nil, nil)
 		require.NoError(t, WriteJSON(&buf, env))
 		testutil.Golden(t, "envelope_ok", buf.Bytes())
 	})
 	t.Run("error with data", func(t *testing.T) {
 		var buf bytes.Buffer
 		err := apperr.New(apperr.CodeCheckFailed, "1 certificate expires within 14 days")
-		env := NewEnvelope("ssl", "0.1.0", map[string]int{"days_left": 3}, []string{"chain incomplete"}, err)
+		env := NewEnvelope("ssl", "1.0.0", map[string]int{"days_left": 3}, []string{"chain incomplete"}, err)
 		require.NoError(t, WriteJSON(&buf, env))
 		testutil.Golden(t, "envelope_error", buf.Bytes())
 	})

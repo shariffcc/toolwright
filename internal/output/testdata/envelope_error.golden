@@ -1,6 +1,6 @@
 {
   "tool": "ssl",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "ok": false,
   "data": {
     "days_left": 3

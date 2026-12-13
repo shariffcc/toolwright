@@ -1,5 +1,5 @@
 // Package version holds build metadata. The variables are set at build time
-// by the linker, e.g. `go build -ldflags "-X .../internal/version.Version=0.1.0"`
+// by the linker, e.g. `go build -ldflags "-X .../internal/version.Version=1.0.0"`
 // (see Makefile and .goreleaser.yaml).
 package version
 
@@ -25,7 +25,7 @@ type Info struct {
 	Platform  string `json:"platform"`
 }
 
-// Get returns the build info. When built with `go install ...@v0.1.0` there
+// Get returns the build info. When built with `go install ...@v1.0.0` there
 // are no ldflags, so we fall back to the module version Go embeds in the binary.
 func Get() Info {
 	v := Version

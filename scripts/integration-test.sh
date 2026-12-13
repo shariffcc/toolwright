@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every v0.1 command inside a throwaway container, including the real
+# Run every v1.0 command inside a throwaway container, including the real
 # kill/delete paths that must never run on a developer's machine.
 #
 #   scripts/integration-test.sh debian:12 [path/to/static/tw]

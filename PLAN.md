@@ -82,7 +82,7 @@ toolwright/
 │   ├── units/                  # parse/format sizes ("100M") and durations ("30d")
 │   ├── notify/                 # telegram, desktop (notify-send)
 │   ├── mcpserver/
-│   └── audit/                  # append-only JSONL writer (v0.1); `tw audit` viewer in v0.2
+│   └── audit/                  # append-only JSONL writer (v1.0); `tw audit` viewer in v1.1
 ├── packaging/
 │   ├── nfpm.yaml
 │   ├── completions/            # generated bash/zsh/fish
@@ -120,7 +120,7 @@ toolwright/
 ```json
 {
   "tool": "ports",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "ok": true,
   "data": { },
   "warnings": [],
@@ -132,13 +132,13 @@ On failure `ok` is `false` and `error` is an object, never a bare string:
 ```json
 "error": { "code": "permission_denied", "message": "reading /proc/1/fd: permission denied (try sudo)" }
 ```
-`code` is a stable snake_case identifier (`usage`, `check_failed`, `permission_denied`, `aborted`, `internal`, …) that maps 1:1 to the exit codes below. For destructive commands run with `--dry-run`, `data` holds the plan (see below).
+`code` is a stable snake_case identifier (`usage`, `check_failed`, `permission_denied`, `aborted`, `confirmation_required`, `not_found`, `internal`) that maps to exactly one of the exit codes below (`not_found` and `internal` both exit 1). For destructive commands run with `--dry-run`, `data` holds the plan (see below).
 
 ### Exit codes
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | general error |
+| 1 | general error (`internal`), or the target does not exist (`not_found`, e.g. `tw ports kill` on an unused port) |
 | 2 | bad usage / invalid args |
 | 3 | check failed (e.g. SSL expiring, env keys missing): useful in CI |
 | 4 | permission denied (suggest `sudo`) |
@@ -155,9 +155,9 @@ Only commands whose purpose is a check (`ssl`, `env`) exit 3. Informational warn
 
 **Non-interactive rule:** if confirmation is needed (no `--yes`) but stdin is not a TTY or `--json` is set, never prompt and never hang: refuse with exit 5, error code `confirmation_required`, and the message "re-run with --yes to proceed (or --dry-run to preview)".
 
-**Plan as JSON:** the `Plan` struct is JSON-serializable and every action has a **stable ID** (derived from tool + action kind + target, e.g. `clean.apt-cache`, `ports.kill.pid-1234`), so the same plan can be rendered, diffed, audited, and later handed to the MCP plan-token flow (v0.2+) unchanged.
+**Plan as JSON:** the `Plan` struct is JSON-serializable and every action has a **stable ID** (derived from tool + action kind + target, e.g. `clean.apt-cache`, `ports.kill.pid-1234`), so the same plan can be rendered, diffed, audited, and later handed to the MCP plan-token flow (v1.1+) unchanged.
 
-**v0.1 actions that go through confirm** (each has a test proving `--dry-run` changes nothing): `ports kill` (refuses PID 1, kernel threads and `tw` itself), `disk` interactive delete, `clean`, `repos pull`, `env hook install` (never overwrites an existing hook), and `config init` when a config file already exists.
+**v1.0 actions that go through confirm** (each has a test proving `--dry-run` changes nothing): `ports kill` (refuses PID 1, kernel threads and `tw` itself), `disk` interactive delete, `clean`, `repos pull`, `env hook install` (never overwrites an existing hook), and `config init` when a config file already exists.
 
 **Running under sudo:** when `SUDO_USER` is set, user-scope paths (`$HOME`, caches, `node_modules` roots, and the config file location) resolve to that user's home, not `/root`.
 
@@ -165,20 +165,20 @@ Only commands whose purpose is a check (`ssl`, `env`) exit 3. Informational warn
 
 ## 5. Command specification
 
-Status legend: **v0.1** = MVP, **v0.2**, **v0.3**, **later**.
+Status legend: **v1.0** = MVP, **v1.1**, **v1.2**, **later**.
 
 ### 5.1 System (`tw sys`, `tw ports`, `tw disk`, `tw clean`, `tw cron`)
 
-**`tw sys`** · v0.1
+**`tw sys`** · v1.0
 Snapshot of hostname, OS, kernel, uptime, CPU model + usage, load average, RAM/swap, disk per mount, temperature (if available), and battery (if laptop). It also flags issues, e.g. "swap disabled", "root disk 92%". These are informational warnings: exit code stays 0.
 
-**`tw ports [port]`** · v0.1
+**`tw ports [port]`** · v1.0
 List listening TCP/UDP ports with protocol, address, port, PID, process name, user, and container name (if docker).
 - `tw ports 3000`: show what holds port 3000
 - `tw ports kill 3000`: confirm, then send SIGTERM (`--force` sends SIGKILL)
 - `--all` includes established connections
 
-**`tw disk [path]`** · v0.1
+**`tw disk [path]`** · v1.0
 Shows what is eating space. It summarizes the largest dirs under a path (default `$HOME`) and detects known space hogs:
 - `node_modules`, `.next`, `.nuxt`, `dist`, `target`, `__pycache__`, `.venv`
 - `~/.cache`, `~/.npm`, `~/.pnpm-store`, `~/.yarn`, `~/.cache/go-build`
@@ -188,7 +188,7 @@ Shows what is eating space. It summarizes the largest dirs under a path (default
 - **Deletes filesystem directories only.** System categories (docker, journal logs, apt cache, old snaps) are reported with their size and a hint pointing to `tw clean --only <category>`; there is exactly one delete path per thing.
 - **Scan rules:** stays on one filesystem (never crosses mount points), never follows symlinks, counts allocated size like `du` (blocks × 512) with hard-linked files counted once, scans directories in parallel with a bounded worker pool, and shows a spinner on stderr (TTY only).
 
-**`tw clean`** · v0.1
+**`tw clean`** · v1.0
 One-shot safe cleanup with an itemized preview and estimated freed space:
 - apt cache (`apt-get clean`), orphaned packages (`autoremove` preview)
 - journald vacuum (configurable, default keep 7 days)
@@ -200,63 +200,63 @@ One-shot safe cleanup with an itemized preview and estimated freed space:
 - Needs root for system items: detect this and tell the user exactly which items need `sudo`.
 - Under `sudo`, user-scope items (caches, `node_modules`) resolve to `SUDO_USER`'s home.
 
-**`tw cron`** · v0.2
+**`tw cron`** · v1.1
 Lists all scheduled jobs in plain English: user crontab, `/etc/crontab`, `/etc/cron.d/*`, and systemd timers. Columns: schedule (human readable, e.g. "Every Monday at 02:00"), next run, command, source.
 
-**`tw proc`** · v0.2
+**`tw proc`** · v1.1
 Top processes by CPU/RAM with fuzzy find; `tw proc kill <name|pid>` goes through confirm.
 
 ### 5.2 Network (`tw net`, `tw dns`, `tw ssl`, `tw http`, `tw share`)
 
-**`tw net`** · v0.2
+**`tw net`** · v1.1
 Local IPs per interface, default gateway, DNS servers, public IPv4/IPv6 (via a configurable endpoint), and latency to 1.1.1.1 and 8.8.8.8.
 - `tw net speed`: download/upload test (configurable server)
 
-**`tw dns <domain>`** · v0.2
+**`tw dns <domain>`** · v1.1
 Queries A/AAAA/CNAME/MX/TXT/NS against ~10 public resolvers (Cloudflare, Google, Quad9, OpenDNS, …) and shows whether the answers agree. Useful for checking propagation after a DNS change.
 
-**`tw ssl <domain...>`** · v0.1
+**`tw ssl <domain...>`** · v1.0
 For each domain: issuer, valid from/to, days left, SANs, chain validity, TLS version.
 - Reads domains from args, `--file domains.txt`, or the config list.
 - Exit code 3 if any certificate has fewer than `--warn-days` (default 14) days left.
 
-**`tw http <url>`** · v0.2
+**`tw http <url>`** · v1.1
 Status, timing breakdown (DNS / connect / TLS / TTFB / total), redirects chain, key headers, and security headers check (HSTS, CSP, X-Frame-Options…).
 
-**`tw share <file|dir>`** · v0.2
+**`tw share <file|dir>`** · v1.1
 Temporary LAN HTTP share. Prints the URL and an **ASCII QR code** so a phone can scan it and download. Directories are zipped on the fly. Options: `--expire 10m`, `--once`, and an optional `--pin`.
 - `tw share --receive`: phone uploads to the PC through a simple web form.
 
 ### 5.3 Developer workflow (`tw repos`, `tw env`, `tw deps`, `tw db`, `tw mock`, `tw watch`)
 
-**`tw repos [dir]`** · v0.1
+**`tw repos [dir]`** · v1.0
 Scans for git repos (default: configured project roots). Per repo: branch, dirty files count, ahead/behind, unpushed commits, stash count, last commit age.
 - `--dirty` shows only repos needing attention
 - **Offline by default:** ahead/behind is computed against the last fetched remote state; `--fetch` opts in to `git fetch` first.
 - `tw repos pull`: fast-forward pull all clean repos (confirm)
 
-**`tw env [dir]`** · v0.1
+**`tw env [dir]`** · v1.0
 - Compares `.env` with `.env.example` (and `.env.*` variants): missing keys, extra keys, empty values
 - **Secret leak check:** warns if `.env*` files are not git-ignored or are already tracked by git
 - Scans staged files for common secret patterns (AWS keys, private keys, tokens)
 - `tw env hook install`: adds a pre-commit hook that runs this check in hook mode (`tw env --hook`): only secrets or a tracked/staged env file block the commit; `.env`/`.env.example` drift is a warning. The hook file is created with `O_EXCL`.
 - Exit code 3 on problems (CI-friendly)
 
-**`tw deps [dir]`** · v0.3
+**`tw deps [dir]`** · v1.2
 Across all projects under a root: outdated and vulnerable dependencies for npm/pnpm/yarn and Go modules (uses each ecosystem's own audit tooling when installed), summarized in one table.
 
-**`tw db backup|restore|list`** · v0.3
+**`tw db backup|restore|list`** · v1.2
 PostgreSQL (`pg_dump`/`pg_restore`) and MongoDB (`mongodump`/`mongorestore`), with named profiles from config, gzip, timestamped files, and retention (keep last N / N days). Restore always goes through confirm and shows the target DB clearly.
 
-**`tw mock <file.json>`** · v0.3
+**`tw mock <file.json>`** · v1.2
 Instant REST mock server from a JSON file (top-level keys become resources: GET list/one, POST, PUT, PATCH, DELETE, in-memory). `--port`, `--delay 200ms`, `--cors`.
 
-**`tw watch "<cmd>"`** · v0.3
+**`tw watch "<cmd>"`** · v1.2
 Re-run a command when files change. `--path`, `--ext go,ts`, `--debounce 300ms`, clear screen between runs.
 
 ### 5.4 Server & ops (`tw harden`, `tw service`, `tw logs`, `tw docker`)
 
-**`tw harden`** · v0.3
+**`tw harden`** · v1.2
 Interactive checklist for a fresh Debian/Ubuntu server. Each step is detected first (skipped if already done), then shown in the confirm flow:
 - create non-root sudo user, install SSH key, disable password + root SSH login
 - ufw with sane defaults (allow SSH/80/443), fail2ban
@@ -264,16 +264,16 @@ Interactive checklist for a fresh Debian/Ubuntu server. Each step is detected fi
 - optional: docker install
 - `tw harden --check`: audit only, prints a score and what is missing
 
-**`tw service create <name>`** · v0.3
+**`tw service create <name>`** · v1.2
 Generates a systemd unit for an app (Node/Go/any command): working dir, env file, user, restart policy, then enables and starts it. Also `tw service status|logs|restart <name>`.
 
-**`tw logs <file|unit...>`** · v0.2
+**`tw logs <file|unit...>`** · v1.1
 Tail several log files and/or journald units together, with prefix colors per source, `--grep`, `--level error`, and `--since 1h`.
 
-**`tw docker`** · v0.2
+**`tw docker`** · v1.1
 Overview of containers (status, ports, CPU/RAM), images, volumes, networks, and disk usage per category. Highlights unhealthy/restarting containers.
 
-### 5.5 Background monitor (`tw monitor`) · v0.3
+### 5.5 Background monitor (`tw monitor`) · v1.2
 
 A daemon (installable as a systemd user or system service via `tw monitor install`) that runs checks on an interval and sends alerts:
 - site down / slow (HTTP checks from config)
@@ -286,7 +286,7 @@ Notifiers: **Telegram bot**, **desktop** (`notify-send`), **webhook** (generic J
 - `tw monitor test`: sends a test alert to every configured notifier
 - `tw monitor status`: last results of every check
 
-### 5.6 Personal productivity · v0.2
+### 5.6 Personal productivity · v1.1
 
 **`tw save <name> "<command>"` / `tw run <name> [args]` / `tw saved`**
 Bookmark long commands with placeholders, e.g. `tw save deploy "ssh {host} 'cd app && git pull'"`, then `tw run deploy host=prod`. Stored in `~/.config/toolwright/commands.toml`.
@@ -296,24 +296,24 @@ Fuzzy search through bash/zsh history, deduplicated; selecting an entry prints i
 
 ### 5.7 AI agent layer (the differentiator)
 
-**`--json` everywhere** · v0.1 (required for every command from day one)
+**`--json` everywhere** · v1.0 (required for every command from day one)
 
-**`tw mcp`** · v0.2
+**`tw mcp`** · v1.1
 Runs an MCP server over stdio so Claude Code and other agents can use Toolwright.
 - **Read-only by default:** exposes `sys`, `ports`, `disk` (scan only), `repos`, `env` (check only), `ssl`, `dns`, `http`, `docker` (inspect), `logs` (bounded tail), `cron`.
 - Destructive tools are exposed only with `tw mcp --allow-write`, and even then they require `dry_run=true` first and return a plan token that must be passed back to execute.
 - Output size limits per tool so an agent cannot flood its context window.
 - `tw mcp install claude`: prints or writes the config snippet for Claude Code.
 
-**`tw audit`** · v0.2
+**`tw audit`** · v1.1
 Append-only log (`~/.local/state/toolwright/audit.jsonl`) of every destructive action and every MCP tool call: time, caller (cli/mcp), tool, args, result. `tw audit --since 1d`.
 
-### 5.8 Meta commands · v0.1
+### 5.8 Meta commands · v1.0
 - `tw version`
 - `tw doctor`: checks the environment (git, docker socket access, sudo, optional tools) and suggests fixes
 - `tw completion bash|zsh|fish`
 - `tw config init|edit|path|show`
-- `tw update` · v0.2: checks GitHub releases (only when the user explicitly runs it)
+- `tw update` · v1.1: checks GitHub releases (only when the user explicitly runs it)
 
 ---
 
@@ -390,20 +390,20 @@ The `.deb` must not declare a conflict with anything. Check at build time that `
 
 ## 9. Roadmap & acceptance criteria
 
-### v0.1 (MVP)
+### v1.0 (MVP)
 Commands: `sys`, `ports` (+kill), `disk`, `clean`, `repos`, `env`, `ssl`, `version`, `doctor`, `completion`, `config`.
 
 Done when:
 - [x] Every command supports `--json` with the shared envelope and documented exit codes
 - [x] Destructive commands use the shared confirm flow with `--dry-run` / `--yes`
-- [ ] `.deb` installs cleanly on fresh Debian 12 and Ubuntu 24.04 containers; `tw` and `toolwright` both work
-- [ ] README with install instructions and a text output example per command (VHS GIFs later), plus `docs/<command>.md` for each
-- [ ] CI green; tagged release `v1.0.0` published with `.deb` assets (the v0.1 milestone ships as 1.0.0)
+- [x] `.deb` installs cleanly on fresh Debian 12 and Ubuntu 24.04 containers; `tw` and `toolwright` both work
+- [x] README with install instructions and a text output example per command (VHS GIFs later), plus `docs/<command>.md` for each
+- [ ] CI green; tagged release `v1.0.0` published with `.deb` assets
 
-### v0.2
-`net`, `dns`, `http`, `share`, `cron`, `proc`, `logs`, `docker`, `save/run/saved`, `history`, `mcp` (read-only), `audit` (viewer; the JSONL writer ships in v0.1), `update`, APT repo live.
+### v1.1
+`net`, `dns`, `http`, `share`, `cron`, `proc`, `logs`, `docker`, `save/run/saved`, `history`, `mcp` (read-only), `audit` (viewer; the JSONL writer ships in v1.0), `update`, APT repo live.
 
-### v0.3
+### v1.2
 `monitor` (+Telegram/desktop/webhook), `harden`, `service`, `db`, `deps`, `mock`, `watch`, `mcp --allow-write` with the plan-token flow.
 
 ### Later (ideas)

@@ -17,7 +17,7 @@ import (
 	"github.com/shariffcc/toolwright/internal/units"
 )
 
-// Config is the typed form of config.toml. Only v0.1 sections are defined;
+// Config is the typed form of config.toml. Only v1.0 sections are defined;
 // unknown sections (e.g. [monitor] from later versions) are ignored, so a
 // newer config file still works with an older tw.
 type Config struct {

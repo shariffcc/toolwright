@@ -81,8 +81,8 @@ target        ~/projects/cli/target        3.0 GiB    3d
 
 System (clean with tw clean)
 CATEGORY  SIZE     CLEAN WITH
-docker    7.0 GiB  tw clean --only docker
 snaps     -        snap not found
+docker    7.0 GiB  tw clean --only docker
 3 entries could not be read (try sudo)
 ```
 
