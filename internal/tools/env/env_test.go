@@ -135,7 +135,7 @@ func TestCheckNotARepo(t *testing.T) {
 	runner := &platformtest.FakeRunner{
 		Installed: map[string]bool{"git": true},
 		Responses: map[string]platformtest.Response{
-			"git -C " + dir + " rev-parse --show-toplevel --show-prefix": {
+			"git -c core.fsmonitor=false -C " + dir + " rev-parse --show-toplevel --show-prefix": {
 				ExitCode: 128, Stderr: "fatal: not a git repository (or any of the parent directories): .git\n",
 			},
 		},
@@ -152,7 +152,7 @@ func TestCheckGitFailureIsAnError(t *testing.T) {
 	// check-ignore exit 128 is git breaking, not "file is not ignored".
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{".env": "A=1\n"})
-	git := "git -C " + dir + " "
+	git := "git -c core.fsmonitor=false -C " + dir + " "
 	runner := &platformtest.FakeRunner{
 		Installed: map[string]bool{"git": true},
 		Responses: map[string]platformtest.Response{

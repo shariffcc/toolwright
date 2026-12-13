@@ -205,3 +205,25 @@ func TestForHookDriftIsAWarning(t *testing.T) {
 		assert.NotEqual(t, SeverityProblem, f.Severity, f.Message)
 	}
 }
+
+// See repos.TestScanNeverRunsRepoFSMonitor: a repo-local core.fsmonitor
+// program must never run when tw env inspects the repo.
+func TestCheckNeverRunsRepoFSMonitor(t *testing.T) {
+	dir := newRepo(t)
+	writeFiles(t, dir, map[string]string{"a.txt": "a", ".env": "A=1\n"})
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-qm", "a")
+
+	marker := filepath.Join(t.TempDir(), "ran")
+	hook := filepath.Join(t.TempDir(), "fsmonitor.sh")
+	require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+marker+"\n"), 0o700)) //nolint:gosec // test hook must be executable
+	runGit(t, dir, "config", "core.fsmonitor", hook)
+
+	runGit(t, dir, "status", "--porcelain") // plain git runs it: the test can fail
+	require.FileExists(t, marker)
+	require.NoError(t, os.Remove(marker))
+
+	_, err := Check(context.Background(), realDeps(), dir)
+	require.NoError(t, err)
+	assert.NoFileExists(t, marker)
+}

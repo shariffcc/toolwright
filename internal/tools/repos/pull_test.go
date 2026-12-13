@@ -178,7 +178,7 @@ func TestPullIgnoresPullRebaseConfig(t *testing.T) {
 
 // fakeClean returns canned output describing a clean repo with an upstream.
 func fakeClean(path, statusExtra string) map[string]platformtest.Response {
-	g := "git -C " + path + " "
+	g := "git -c core.fsmonitor=false -C " + path + " "
 	return map[string]platformtest.Response{
 		g + "status --porcelain=v2 --branch": {Stdout: "# branch.oid abc\n# branch.head main\n" +
 			"# branch.upstream origin/main\n# branch.ab +0 -2\n" + statusExtra},

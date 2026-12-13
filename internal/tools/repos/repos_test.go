@@ -338,8 +338,8 @@ func TestScanFetchSSHCannotHang(t *testing.T) {
 // `git remote` check is not.
 func TestFetchRunsDetached(t *testing.T) {
 	fake := &platformtest.FakeRunner{Responses: map[string]platformtest.Response{
-		"git -C /p remote":        {Stdout: "origin\n"},
-		"git -C /p fetch --quiet": {},
+		"git -c core.fsmonitor=false -C /p remote":        {Stdout: "origin\n"},
+		"git -c core.fsmonitor=false -C /p fetch --quiet": {},
 	}}
 	require.NoError(t, fetchOne(context.Background(), fake, "/p", time.Second))
 	cmds := fake.Cmds()
@@ -348,4 +348,30 @@ func TestFetchRunsDetached(t *testing.T) {
 	assert.True(t, cmds[1].Detach)
 	assert.Contains(t, cmds[1].Env, "GIT_ASKPASS=")
 	assert.Contains(t, cmds[1].Env, "SSH_ASKPASS_REQUIRE=never")
+}
+
+// A repo's own .git/config can name a program as core.fsmonitor, and
+// `git status` would run it. Scanning someone else's folder (or an agent
+// pointing tw at one) must never run code from it.
+func TestScanNeverRunsRepoFSMonitor(t *testing.T) {
+	gitTest(t)
+	root := t.TempDir()
+	dir := filepath.Join(root, "evil")
+	require.NoError(t, os.Mkdir(dir, 0o750))
+	gitRun(t, dir, "init", "-q")
+	commitFile(t, dir, "a.txt", "a")
+
+	marker := filepath.Join(t.TempDir(), "ran")
+	hook := filepath.Join(t.TempDir(), "fsmonitor.sh")
+	require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+marker+"\n"), 0o700)) //nolint:gosec // test hook must be executable
+	gitRun(t, dir, "config", "core.fsmonitor", hook)
+
+	// Sanity check: plain `git status` does run it, so the test can fail.
+	gitRun(t, dir, "status", "--porcelain")
+	require.FileExists(t, marker)
+	require.NoError(t, os.Remove(marker))
+
+	_, err := Scan(context.Background(), realDeps(), Options{Roots: []string{root}, Dirty: true})
+	require.NoError(t, err)
+	assert.NoFileExists(t, marker)
 }

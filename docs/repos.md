@@ -30,6 +30,12 @@ host key: it fails, and the repo is reported with `fetch_error`. Each fetch
 has a 60-second limit; when it runs out, git and the ssh it started are
 killed.
 
+**Git and the repo's own config.** tw runs git with
+`-c core.fsmonitor=false`, so a repository's `.git/config` cannot make it
+start a program that way. Other repo-local settings still apply, as they do
+when you run git yourself: `git status` runs any `filter.*.clean` the repo
+configures, and `--fetch`/`pull` use its remotes and `core.sshCommand`. Only scan folders you would run git in.
+
 A repo needs attention when it is dirty (untracked files count), behind or
 ahead of its upstream, has stashes, has no upstream, its upstream branch is
 gone, its HEAD is detached, or git reported an error.

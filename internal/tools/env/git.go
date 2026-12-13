@@ -15,10 +15,14 @@ import (
 // files, not in multi-megabyte assets.
 const maxScanBytes = 1 << 20
 
-// git runs `git -C dir args...`. -C instead of Cmd.Dir keeps the directory
-// visible in error messages and in FakeRunner keys.
+// git runs `git -c core.fsmonitor=false -C dir args...`. -C instead of
+// Cmd.Dir keeps the directory visible in error messages and in FakeRunner
+// keys. core.fsmonitor is turned off because a repo's own .git/config can
+// name a program there, and git would run it; filters (filter.*.clean)
+// still apply, exactly as when the user runs git.
 func git(ctx context.Context, d Deps, dir string, args ...string) ([]byte, error) {
-	return d.Runner.Output(ctx, platform.Cmd{Name: "git", Args: append([]string{"-C", dir}, args...)})
+	full := append([]string{"-c", "core.fsmonitor=false", "-C", dir}, args...)
+	return d.Runner.Output(ctx, platform.Cmd{Name: "git", Args: full})
 }
 
 // exitCode returns the exit status of a failed command, or -1 if the

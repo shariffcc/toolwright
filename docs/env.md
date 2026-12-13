@@ -44,6 +44,12 @@ are never printed: findings show only the first 4 characters.
 Values from `.env` files are never printed or included in JSON; only key
 names and counts are.
 
+**Git and the repo's own config.** tw runs git with
+`-c core.fsmonitor=false`, so a repository's `.git/config` cannot make it
+start a program that way. Other repo-local settings still apply, as they do
+when you run git yourself: `git status` runs any `filter.*.clean` the repo
+configures. Only scan folders you would run git in.
+
 ## Example
 
 ```console

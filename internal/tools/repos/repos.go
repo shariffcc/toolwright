@@ -127,9 +127,15 @@ func netGit(path string, args ...string) platform.Cmd {
 	return c
 }
 
+// noFSMonitor turns off core.fsmonitor for every call: a repo's own
+// .git/config can name a program there, and git would run it on status.
+// Filters (filter.*.clean) still apply, exactly as when the user runs git.
+var noFSMonitor = []string{"-c", "core.fsmonitor=false"}
+
 // git builds a git command run against the repo at path.
 func git(path string, args ...string) platform.Cmd {
-	return platform.Cmd{Name: "git", Args: append([]string{"-C", path}, args...), Env: gitEnv}
+	full := append(append([]string{}, noFSMonitor...), "-C", path)
+	return platform.Cmd{Name: "git", Args: append(full, args...), Env: gitEnv}
 }
 
 // Scan finds repositories under opts.Roots and inspects each one. Problems

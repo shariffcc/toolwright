@@ -160,7 +160,7 @@ func TestPlanHookInstallNotARepo(t *testing.T) {
 	runner := &platformtest.FakeRunner{
 		Installed: map[string]bool{"git": true},
 		Responses: map[string]platformtest.Response{
-			"git -C " + dir + " rev-parse --git-path hooks/pre-commit": {ExitCode: 128, Stderr: "fatal: not a git repository"},
+			"git -c core.fsmonitor=false -C " + dir + " rev-parse --git-path hooks/pre-commit": {ExitCode: 128, Stderr: "fatal: not a git repository"},
 		},
 	}
 	_, _, err := PlanHookInstall(context.Background(), Deps{FS: platform.OSFS{}, Runner: runner}, dir)
