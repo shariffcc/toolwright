@@ -1,14 +1,18 @@
 <!DOCTYPE html>
-<!-- The ToolWright website: one terminal window, styled like the logo.
+<!-- The ToolWright website: a small desktop with a top bar, a dock on the
+     left and one terminal window you can type in. Everything is static:
+     the demo outputs below are tw's real plain output for sample machines
+     (they match the golden files in internal/cli/testdata). Without
+     JavaScript every pane is shown one after another.
      `make site` copies this and the logo files from assets/brand/ into
      _site/, which the Pages workflow publishes. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ToolWright: All-in-one toolkit for Debian Linux</title>
-<meta name="description" content="ToolWright (tw) is one small, offline program for everyday jobs on Debian and Ubuntu: ports, disk space, cleanup, git repos, .env files and SSL certificates. Safe by default, with JSON output for scripts and AI agents.">
-<meta name="theme-color" content="#e95420">
+<meta name="description" content="ToolWright (tw) is one small, offline program for everyday jobs on Debian and Ubuntu: ports, disk space, cleanup, git repos, services, cron, updates, Docker and more. Safe by default, with JSON output and an MCP server for AI agents.">
+<meta name="theme-color" content="#2c001e">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ToolWright">
 <meta property="og:description" content="All-in-one toolkit for Debian Linux.">
@@ -22,213 +26,871 @@
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* Colors come from the logo (internal/brand). */
 :root {
-  --desk: #1a0614;     /* around the window */
-  --screen: #2c001e;   /* the terminal screen */
-  --frame: #e95420;    /* window frame and title bar */
+  --screen: rgba(36, 0, 25, .9); /* terminal, a little see-through */
+  --frame: #e95420;
+  --header: #303030;
+  --header-2: #262626;
   --text: #f7f7f7;
   --muted: #aea79f;
   --orange: #f4834f;
   --peach: #f9a87b;
   --green: #8ae234;
+  --cyan: #34e2e2;
   --yellow: #fce94f;
   --red: #ef2929;
+  --top: 30px;   /* top bar height */
+  --dock: 68px;  /* dock width */
+  --ui: 'Ubuntu', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', Menlo, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { background: var(--desk); }
+html, body { margin: 0; height: 100%; }
 body {
-  margin: 0; padding: 48px 20px 64px;
-  font: 15px/1.65 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', Menlo, monospace;
-  color: var(--text);
+  font: 15px/1.6 var(--mono); color: var(--text); font-variant-ligatures: none;
+  background:
+    radial-gradient(circle at 85% 115%, rgba(233, 84, 32, .85) 0, rgba(233, 84, 32, 0) 45%),
+    radial-gradient(circle at 0% -10%, rgba(119, 33, 111, .9) 0, rgba(119, 33, 111, 0) 55%),
+    linear-gradient(135deg, #2c001e 0%, #4b0f35 50%, #2c001e 100%);
+  background-color: #2c001e;
 }
+.js body { overflow: hidden; }
 a { color: var(--peach); text-decoration: none; }
 a:hover { text-decoration: underline; }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+button { font: inherit; color: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* The window: a rounded orange frame with a thick title bar and three
-   square buttons on the right, exactly like the TW icon. */
-.window {
-  max-width: 980px; margin: 0 auto; background: var(--frame); border-radius: 10px;
-  padding: 0 4px 4px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+/* Wallpaper: a faint swirl and the tw icon, behind everything. */
+.wallpaper { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.wallpaper svg { position: absolute; width: 120vmin; height: 120vmin; right: -22vmin; top: 50%; transform: translateY(-50%); opacity: .09; }
+.wallpaper img { position: absolute; width: 34vmin; left: calc(var(--dock) + 4vmin); bottom: 5vmin; opacity: .07; }
+
+/* Top bar */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--top); z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+  background: rgba(0, 0, 0, .82); font: 500 13.5px/1 var(--ui); color: #eee;
 }
-.titlebar { height: 38px; display: flex; align-items: center; padding: 0 10px 0 14px; font-weight: 700; color: #fff; }
-.titlebar .title { flex: 1; font-size: 13px; opacity: .95; }
-.titlebar i { width: 10px; height: 10px; background: #fff; margin-left: 10px; display: block; }
-.screen { display: block; background: var(--screen); border-radius: 0 0 7px 7px; padding: 28px clamp(16px, 4vw, 40px) 36px; overflow: hidden; }
+.topbar button { background: none; border: 0; padding: 4px 10px; border-radius: 14px; cursor: pointer; }
+.topbar button:hover { background: rgba(255, 255, 255, .14); }
+.clock { position: absolute; left: 50%; transform: translateX(-50%); padding: 4px 10px; }
+.tray { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
+.tray svg { width: 15px; height: 15px; fill: #eee; }
+
+/* Dock, Ubuntu style: icons on the left, an orange dot by the open app. */
+.dock {
+  position: fixed; z-index: 4; left: 0; top: var(--top); bottom: 0; width: var(--dock);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0;
+  background: rgba(20, 20, 20, .62); border-right: 1px solid rgba(255, 255, 255, .06);
+}
+.dock .item { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 12px; background: none; border: 0; cursor: pointer; padding: 0; }
+.dock .item:hover, .dock .item.open { background: rgba(255, 255, 255, .12); text-decoration: none; }
+.dock .item svg { width: 40px; height: 40px; display: block; }
+.dock .item.running::before { content: ""; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--frame); }
+.dock .tip {
+  position: absolute; left: 66px; top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+  background: rgba(30, 30, 30, .96); color: #eee; font: 400 13px/1 var(--ui); padding: 7px 10px; border-radius: 6px;
+  opacity: 0; transition: opacity .12s; box-shadow: 0 4px 14px rgba(0, 0, 0, .4);
+}
+.dock .item:hover .tip, .dock .item:focus-visible .tip { opacity: 1; }
+.dock .spacer { flex: 1; }
+
+/* Desktop area and the terminal window */
+.desk { position: relative; z-index: 1; padding: calc(var(--top) + 18px) 22px 18px calc(var(--dock) + 22px); }
+.js .desk { position: fixed; inset: 0; padding: calc(var(--top) + 16px) 20px 16px calc(var(--dock) + 20px); display: flex; flex-direction: column; }
+.window {
+  width: min(1480px, 100%); margin: 0 auto; display: flex; flex-direction: column;
+  border-radius: 12px; overflow: hidden; background: var(--screen);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .07);
+}
+.js .window { flex: 1; min-height: 0; }
+.window.max { width: 100%; border-radius: 0; }
+.js .desk:has(.window.max) { padding: var(--top) 0 0 var(--dock); }
+.window.gone { display: none; }
+.headerbar { display: flex; align-items: center; height: 44px; padding: 0 8px 0 14px; background: var(--header); font: 700 13.5px/1 var(--ui); color: #ddd; flex: none; }
+.headerbar .title { flex: 1; text-align: center; padding-left: 92px; }
+.controls { display: flex; gap: 10px; }
+.controls button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .1); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.controls button:hover { background: rgba(255, 255, 255, .2); }
+.controls button.close { background: var(--frame); }
+.controls button.close:hover { background: #f26b3a; }
+.controls svg { width: 10px; height: 10px; stroke: #fff; stroke-width: 1.6; fill: none; }
+
+/* Tabs, like GNOME Terminal's */
+.tabs { display: flex; background: var(--header-2); flex: none; overflow-x: auto; scrollbar-width: none; }
+.no-js .tabs, html:not(.js) .tabs { display: none; }
+.tabs a {
+  flex: 1 1 0; min-width: 130px; text-align: center; padding: 9px 14px; font: 500 13px/1.2 var(--ui); color: #aaa;
+  border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tabs a:hover { color: #eee; background: rgba(255, 255, 255, .05); text-decoration: none; }
+.tabs a[aria-selected="true"] { color: #fff; background: rgba(255, 255, 255, .06); border-bottom-color: var(--frame); }
+
+/* Panes: each scrolls inside the window, so the page never does. */
+.pane { padding: 22px clamp(16px, 3vw, 34px) 26px; }
+.js .pane { flex: 1; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.js .pane[hidden] { display: none; }
+html:not(.js) .pane + .pane { border-top: 1px dashed rgba(255, 255, 255, .15); }
 
 /* Terminal content */
 h1 { margin: 0; }
-.logo { display: block; width: min(480px, 100%); height: auto; margin: 4px 0 2px -6px; }
-.tagline { color: var(--muted); margin: 0 0 8px; }
-pre { margin: 0; font: inherit; white-space: pre; overflow-x: auto; }
-.block { margin: 0 0 22px; }
-.cmd { white-space: pre-wrap; word-break: break-word; }
-.ps { color: var(--frame); font-weight: 700; user-select: none; }   /* prompt */
-.c { color: var(--text); font-weight: 700; }                      /* typed command */
-.h { color: var(--orange); font-weight: 700; margin: 40px 0 10px; font-size: inherit; }
+h2 { color: var(--orange); font: 700 15px/1.6 var(--mono); margin: 26px 0 8px; }
+h2:first-child { margin-top: 0; }
+.logo { display: block; width: min(420px, 100%); height: auto; margin: 2px 0 0 -5px; }
+.tagline { color: var(--muted); margin: 0 0 10px; }
+p { margin: 0 0 12px; max-width: 92ch; }
+pre { margin: 0 0 12px; font: inherit; white-space: pre; overflow-x: auto; }
+code { font: inherit; color: var(--peach); }
 .m { color: var(--muted); }
 .ok { color: var(--green); }
 .warn { color: var(--yellow); }
 .bad { color: var(--red); }
 .o { color: var(--orange); }
-p { margin: 0 0 14px; max-width: 78ch; }
-code { font: inherit; color: var(--peach); }
+.line { white-space: pre-wrap; word-break: break-word; }
+.ps { user-select: none; font-weight: 700; white-space: pre; }
+.ps .arrow { color: var(--green); }
+.ps .cwd { color: var(--cyan); }
+.cmd-ok { color: var(--green); }
+.cmd-bad { color: var(--red); }
+.flag { color: var(--peach); }
+.c { font-weight: 700; }
 
-/* `tw` help output: command names link to their docs. */
-.help { display: grid; grid-template-columns: max-content 1fr; gap: 2px 24px; margin: 6px 0 0 2ch; }
+.help { display: grid; grid-template-columns: max-content 1fr; gap: 1px 24px; margin: 4px 0 12px 2ch; }
 .help a { font-weight: 700; white-space: nowrap; }
-@media (max-width: 640px) { .help { grid-template-columns: 1fr; gap: 0; } .help span { margin: 0 0 8px 2ch; color: var(--muted); } }
+.js #welcome .help, .js #welcome .usage { display: none; }
 
-.steps { list-style: none; padding: 0; margin: 0; }
-.steps li { padding-left: 4ch; text-indent: -4ch; max-width: 80ch; }
-.steps li::before { content: "[" counter(list-item) "] "; color: var(--green); font-weight: 700; }
-
-.copyline { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.copy {
-  font: inherit; font-size: 12px; cursor: pointer; color: var(--screen); background: var(--peach);
-  border: 0; border-radius: 3px; padding: 0 8px;
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; }
+.chips button {
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px;
+  padding: 2px 10px; font: 13.5px/1.6 var(--mono); cursor: pointer; color: var(--text);
 }
+.chips button:hover { background: rgba(233, 84, 32, .3); border-color: var(--frame); }
+.keys { color: var(--muted); font-size: 13.5px; }
+kbd { font: inherit; color: var(--text); border: 1px solid rgba(255, 255, 255, .25); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+/* The prompt: a real <input> with transparent text over a highlighted copy
+   of it, followed by the gray zsh-style suggestion. */
+.prompt { display: flex; gap: 1ch; align-items: baseline; }
+html:not(.js) .prompt, html:not(.js) .chips, html:not(.js) .keys { display: none; }
+.field { position: relative; flex: 1; min-width: 0; }
+.field input {
+  position: relative; z-index: 1; width: 100%; margin: 0; padding: 0; border: 0; outline: 0;
+  background: transparent; color: transparent; caret-color: var(--text); font: inherit; line-height: inherit;
+}
+.field input::selection { background: rgba(255, 255, 255, .3); color: transparent; }
+.hl { position: absolute; inset: 0; overflow: hidden; white-space: pre; pointer-events: none; }
+.hl .ghost { color: rgba(255, 255, 255, .35); }
+.menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(22ch, 1fr)); gap: 0 2ch; margin: 2px 0 6px; }
+.menu span { padding: 0 4px; border-radius: 3px; }
+.menu span.sel { background: var(--frame); color: #fff; }
+.menu .d { color: var(--muted); }
+
+.steps { list-style: none; padding: 0; margin: 0 0 12px; }
+.steps li { padding-left: 4ch; text-indent: -4ch; max-width: 86ch; }
+.steps li::before { content: "[" counter(list-item) "] "; color: var(--green); font-weight: 700; }
+.copyline { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 2px 0 6px; }
+.copy { font: 12px/1.7 var(--mono); cursor: pointer; color: #2c001e; background: var(--peach); border: 0; border-radius: 3px; padding: 0 8px; }
 .copy:hover { background: #fff; }
 
-.cursor { display: inline-block; width: .6em; height: 1.15em; vertical-align: text-bottom; background: var(--text); animation: blink 1.1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+/* Documentation overview (dock and Activities), GNOME app-grid style. */
+.overview {
+  position: fixed; z-index: 6; inset: var(--top) 0 0 var(--dock); padding: 34px clamp(16px, 5vw, 70px);
+  background: rgba(15, 0, 10, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  overflow: auto; font-family: var(--ui);
+}
+.overview[hidden] { display: none; }
+.overview .search { display: block; margin: 0 auto 30px; width: min(420px, 100%); padding: 9px 16px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1); color: #fff; font: 15px var(--ui); text-align: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; max-width: 1100px; margin: 0 auto; }
+.grid a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 14px; color: #eee; text-align: center; }
+.grid a:hover, .grid a:focus-visible { background: rgba(255, 255, 255, .12); text-decoration: none; }
+.grid .ic { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; font: 700 15px var(--mono); color: #fff; background: linear-gradient(160deg, #f4834f, #c7421a); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.grid .ic.alt { background: linear-gradient(160deg, #8a3a7f, #4b0f35); }
+.grid b { font-weight: 500; font-size: 14px; }
+.grid small { color: #bbb; font-size: 12px; line-height: 1.35; }
+.overview h3 { text-align: center; font: 500 13px var(--ui); color: #ccc; letter-spacing: .08em; text-transform: uppercase; margin: 30px 0 14px; }
 
-footer { max-width: 980px; margin: 22px auto 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
-footer a { color: var(--muted); text-decoration: underline; }
+@media (max-width: 760px) {
+  :root { --dock: 0px; }
+  .dock { top: auto; bottom: 0; left: 0; right: 0; width: auto; height: 60px; flex-direction: row; justify-content: center; padding: 0 8px; border-right: 0; border-top: 1px solid rgba(255, 255, 255, .06); gap: 2px; }
+  .dock .item { width: 46px; height: 46px; }
+  .dock .item svg { width: 34px; height: 34px; }
+  .dock .item.running::before { left: 50%; top: auto; bottom: -3px; margin: 0 0 0 -3px; }
+  .dock .tip, .dock .spacer { display: none; }
+  .js .desk { padding: calc(var(--top) + 6px) 6px 66px; }
+  .js .desk:has(.window.max) { padding: var(--top) 0 60px; }
+  .desk { padding: calc(var(--top) + 6px) 6px 70px; }
+  .headerbar .title { padding-left: 0; font-size: 12.5px; }
+  .tray, .topbar .act { display: none; }
+  .help { grid-template-columns: 1fr; gap: 0; }
+  .help span { margin: 0 0 6px 2ch; color: var(--muted); }
+  body { font-size: 13.5px; }
+  .prompt { font-size: 16px; } /* 16px stops iOS from zooming into the input */
+  .overview { inset: var(--top) 0 60px 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-<div class="window">
-  <div class="titlebar"><span class="title">you@debian: ~</span><i></i><i></i><i></i></div>
-  <main class="screen">
 
-    <div class="block">
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw</span></div>
-      <h1><img class="logo" src="brand/logo-dark.svg" width="480" height="90" alt="ToolWright"></h1>
-      <p class="tagline">All-in-one toolkit for Debian Linux.</p>
-    </div>
+<div class="wallpaper" aria-hidden="true">
+  <svg viewBox="0 0 1000 1000"><path id="swirl" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>
+  <img src="brand/icon.svg" alt="">
+</div>
 
-    <div class="block">
-      <p><strong>ToolWright</strong> (<code>tw</code>) is one small program for the everyday jobs on a Debian or Ubuntu machine: see what's using a port, why the disk is full, which repos have unpushed work, or when a certificate expires. It works offline, with no setup.</p>
-      <div class="m">Usage: tw &lt;command&gt; [flags]</div>
-      <div class="help">
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/sys.md">sys</a><span>Host, CPU, memory, disks, temperature and battery at a glance</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ports.md">ports</a><span>What is listening on which port; <code>ports kill</code> stops it safely</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/disk.md">disk</a><span>What is using your space; pick what to delete</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/clean.md">clean</a><span>Free space: apt cache, old logs and kernels, snaps, Docker, caches</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/repos.md">repos</a><span>Every git repo at a glance; <code>repos pull</code> updates the clean ones</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/env.md">env</a><span>Check <code>.env</code> against <code>.env.example</code>; catch secrets before a commit</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ssl.md">ssl</a><span>When a certificate expires, its issuer, chain and TLS version</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/proc.md">proc</a><span>Top processes by CPU or memory, with a fuzzy search</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/docker.md">docker</a><span>Containers with health, restarts, CPU and memory; images, volumes and disk use</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/service.md">service</a><span>Failed or restarting systemd services, and one service with its logs</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/updates.md">updates</a><span>Pending apt updates, security first; whether a reboot is needed</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/cron.md">cron</a><span>Every cron job and systemd timer in plain English, with its next run</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/boot.md">boot</a><span>Why startup is slow: boot phases, slowest units, critical chain</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/mcp.md">mcp</a><span>Let AI agents like Claude Code inspect this machine, read-only</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/audit.md">audit</a><span>Every destructive action and AI agent call tw has made</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/doctor.md">doctor</a><span>Check your setup and suggest fixes</span>
-        <a href="https://github.com/shariffcc/toolwright/blob/main/docs/config.md">config</a><span>Create, show or edit the config file (optional)</span>
+<header class="topbar">
+  <button type="button" class="act" data-open="overview">Activities</button>
+  <span class="clock" id="clock">ToolWright</span>
+  <span class="tray" aria-hidden="true">
+    <svg viewBox="0 0 16 16"><path d="M8 3C5 3 2.4 4.2.5 6.1L8 14l7.5-7.9C13.6 4.2 11 3 8 3z"/></svg>
+    <svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5.5a4 4 0 0 1 0 5M12.8 3.6a6.5 6.5 0 0 1 0 8.8" stroke="#eee" stroke-width="1.3" fill="none"/></svg>
+    <svg viewBox="0 0 16 16"><path d="M6 1h4v1.5h1.5v13h-7v-13H6z"/></svg>
+  </span>
+</header>
+
+<nav class="dock" aria-label="Dock">
+  <button type="button" class="item running" data-tab="shell" aria-label="Terminal">
+    <svg viewBox="0 0 48 48"><rect x="3" y="6" width="42" height="36" rx="7" fill="#2c001e" stroke="#e95420" stroke-width="2.5"/><path d="M12 18l7 6-7 6" fill="none" stroke="#f9a87b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M23 31h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+    <span class="tip">Terminal</span>
+  </button>
+  <button type="button" class="item" data-open="overview" aria-label="Documentation">
+    <svg viewBox="0 0 48 48"><rect x="7" y="4" width="34" height="40" rx="5" fill="#e95420"/><rect x="12" y="4" width="4" height="40" fill="#c7421a"/><path d="M21 14h14M21 20h14M21 26h10" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <span class="tip">Documentation</span>
+  </button>
+  <button type="button" class="item" data-tab="install" aria-label="Install">
+    <svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#3a8c3a"/><path d="M24 11v18M16 22l8 8 8-8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 36h20" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>
+    <span class="tip">Install</span>
+  </button>
+  <button type="button" class="item" data-tab="safety" aria-label="Safe by default">
+    <svg viewBox="0 0 48 48"><path d="M24 4l17 6v12c0 11-7.5 18.5-17 22C14.5 40.5 7 33 7 22V10z" fill="#77216f"/><path d="M16 24l6 6 11-12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="tip">Safe by default</span>
+  </button>
+  <a class="item" href="https://github.com/shariffcc/toolwright" target="_blank" rel="noopener" aria-label="GitHub repository">
+    <svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#f4f4f4"/><path transform="translate(10 10) scale(1.75)" fill="#1b1f23" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    <span class="tip">GitHub</span>
+  </a>
+  <a class="item" href="https://github.com/shariffcc/toolwright/releases" target="_blank" rel="noopener" aria-label="Releases">
+    <svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#4b0f35"/><path d="M12 13v10l14 14 11-11-14-13z" fill="#f4834f"/><circle cx="18" cy="18.5" r="2.6" fill="#4b0f35"/></svg>
+    <span class="tip">Releases</span>
+  </a>
+  <button type="button" class="item" data-tab="about" aria-label="Contribute">
+    <svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#c7162b"/><path d="M24 36s-11-6.6-11-14a6 6 0 0 1 11-3.3A6 6 0 0 1 35 22c0 7.4-11 14-11 14z" fill="#fff"/></svg>
+    <span class="tip">About &amp; contributing</span>
+  </button>
+  <span class="spacer"></span>
+  <button type="button" class="item" data-open="overview" aria-label="Show all commands">
+    <svg viewBox="0 0 48 48"><g fill="#ddd"><circle cx="13" cy="13" r="3.4"/><circle cx="24" cy="13" r="3.4"/><circle cx="35" cy="13" r="3.4"/><circle cx="13" cy="24" r="3.4"/><circle cx="24" cy="24" r="3.4"/><circle cx="35" cy="24" r="3.4"/><circle cx="13" cy="35" r="3.4"/><circle cx="24" cy="35" r="3.4"/><circle cx="35" cy="35" r="3.4"/></g></svg>
+    <span class="tip">Show all commands</span>
+  </button>
+</nav>
+
+<div class="desk">
+<section class="window" id="window" aria-label="Terminal window">
+  <div class="headerbar">
+    <span class="title">you@debian: ~</span>
+    <span class="controls">
+      <button type="button" data-win="min" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
+      <button type="button" data-win="max" aria-label="Maximize"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7"/></svg></button>
+      <button type="button" data-win="close" class="close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2L2 8"/></svg></button>
+    </span>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Terminal tabs">
+    <a href="#shell" role="tab" data-tab="shell">~ tw</a>
+    <a href="#install" role="tab" data-tab="install">install</a>
+    <a href="#safety" role="tab" data-tab="safety">safe by default</a>
+    <a href="#about" role="tab" data-tab="about">about &amp; contribute</a>
+  </nav>
+
+  <!-- Tab 1: the interactive shell -->
+  <div class="pane" id="shell" role="tabpanel" aria-label="Shell">
+    <div id="log" aria-live="polite">
+      <div id="welcome">
+        <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c cmd-ok">tw</span></div>
+        <h1><img class="logo" src="brand/logo-dark.svg" width="420" height="79" alt="ToolWright"></h1>
+        <p class="tagline">All-in-one toolkit for Debian Linux.</p>
+        <p><strong>ToolWright</strong> (<code>tw</code>) is one small program for the everyday jobs on a Debian or Ubuntu machine: what's on a port, why the disk is full, which repos have unpushed work, which services failed, what cron runs tonight, which updates are pending. It works offline, with no setup, and AI agents can use it too.</p>
+        <div class="m usage">Usage: tw &lt;command&gt; [flags]</div>
+        <div class="help" id="commands">
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/sys.md">sys</a><span>Host, CPU, memory, disks, temperature and battery at a glance</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ports.md">ports</a><span>What is listening on which port; <code>ports kill</code> stops it safely</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/disk.md">disk</a><span>What is using your space; pick what to delete</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/clean.md">clean</a><span>Free space: apt cache, old logs and kernels, snaps, Docker, caches</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/repos.md">repos</a><span>Every git repo at a glance; <code>repos pull</code> updates the clean ones</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/env.md">env</a><span>Check <code>.env</code> against <code>.env.example</code>; catch secrets before a commit</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ssl.md">ssl</a><span>When a certificate expires, its issuer, chain and TLS version</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/proc.md">proc</a><span>Top processes by CPU or memory, with a fuzzy search</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/docker.md">docker</a><span>Containers with health, restarts, CPU and memory; images, volumes and disk use</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/service.md">service</a><span>Failed or restarting systemd services, and one service with its logs</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/updates.md">updates</a><span>Pending apt updates, security first; whether a reboot is needed</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/cron.md">cron</a><span>Every cron job and systemd timer in plain English, with its next run</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/boot.md">boot</a><span>Why startup is slow: boot phases, slowest units, critical chain</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/mcp.md">mcp</a><span>Let AI agents like Claude Code inspect this machine, read-only</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/audit.md">audit</a><span>Every destructive action and AI agent call tw has made</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/doctor.md">doctor</a><span>Check your setup and suggest fixes</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/config.md">config</a><span>Create, show or edit the config file (optional)</span>
+        </div>
+        <p class="keys">This terminal is a demo with sample output. Type a command, or click one:</p>
+        <div class="chips" id="chips">
+          <button type="button">tw help</button>
+          <button type="button">tw ports</button>
+          <button type="button">tw clean --dry-run</button>
+          <button type="button">tw repos</button>
+          <button type="button">tw docker</button>
+          <button type="button">tw service</button>
+          <button type="button">tw cron</button>
+          <button type="button">tw updates</button>
+          <button type="button">tw mcp install claude</button>
+        </div>
+        <p class="keys"><kbd>Tab</kbd> completes · <kbd>→</kbd> accepts the gray suggestion · <kbd>↑</kbd> <kbd>↓</kbd> history · <kbd>Ctrl</kbd>+<kbd>L</kbd> clears</p>
       </div>
     </div>
+    <div class="prompt">
+      <span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span>
+      <span class="field">
+        <span class="hl" aria-hidden="true"><span id="hl"></span></span>
+        <input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Type a command, for example tw ports">
+      </span>
+    </div>
+    <div class="menu" id="menu" hidden></div>
+  </div>
 
-    <h2 class="h"># What's on my ports?</h2>
-    <div class="block">
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw ports</span></div>
-<pre><span class="m">PROTO  ADDRESS    PORT  PID  PROCESS   USER      CONTAINER</span>
+  <!-- Tab 2: install -->
+  <div class="pane" id="install" role="tabpanel" aria-label="Install">
+    <h2># Install (Debian 12+, Ubuntu 22.04+; amd64, arm64)</h2>
+    <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/install.sh | sh</span></span><button class="copy" type="button" data-copy="install-cmd">copy</button></div>
+    <p class="m">Downloads the .deb for your machine from the latest release, verifies its checksum and installs it with apt. If another program already owns /usr/bin/tw, only <span class="c">toolwright</span> is installed. Run it again to upgrade.</p>
+
+    <h2># Or the .deb yourself</h2>
+    <p>Grab <code>toolwright_&lt;version&gt;_amd64.deb</code> (or <code>arm64</code>) from the <a href="https://github.com/shariffcc/toolwright/releases/latest" target="_blank" rel="noopener">latest release</a>, then:</p>
+    <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="deb-cmd">sudo apt install ./toolwright_*_amd64.deb</span></span><button class="copy" type="button" data-copy="deb-cmd">copy</button></div>
+
+    <h2># Or with Go</h2>
+    <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="go-cmd">go install github.com/shariffcc/toolwright/cmd/tw@latest</span></span><button class="copy" type="button" data-copy="go-cmd">copy</button></div>
+
+    <h2># Then</h2>
+    <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c">tw doctor</span>          <span class="m"># check your setup</span></div>
+    <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c">tw completion zsh</span>   <span class="m"># shell completion: bash, zsh or fish</span></div>
+    <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="mcp-cmd">claude mcp add toolwright -- tw mcp</span></span><button class="copy" type="button" data-copy="mcp-cmd">copy</button> <span class="m"># let Claude Code use it</span></div>
+    <p class="m" style="margin-top:12px">More in the <a href="https://github.com/shariffcc/toolwright#readme" target="_blank" rel="noopener">README</a>.</p>
+  </div>
+
+  <!-- Tab 3: safety and JSON -->
+  <div class="pane" id="safety" role="tabpanel" aria-label="Safe by default">
+    <h2># Safe by default</h2>
+    <ol class="steps">
+      <li>Anything that deletes or stops something prints a plan first.</li>
+      <li><code>--dry-run</code> stops there and changes nothing.</li>
+      <li>It asks before acting, and refuses instead of hanging in scripts.</li>
+      <li>System folders, mount points, PID 1 and containers are off-limits.</li>
+      <li>Every action is logged to <code>~/.local/state/toolwright/</code>; <code>tw audit</code> shows it.</li>
+    </ol>
+    <h2># Made for scripts and AI agents too</h2>
+    <p>Add <code>--json</code> to any command and you get the same shape every time. On failure, <code>ok</code> is <code>false</code> and <code>error</code> has a stable code, like <code>check_failed</code> (exit 3).</p>
+    <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c">tw version --json</span></div>
+<pre>{
+  <span class="o">"tool"</span>: "version",
+  <span class="o">"version"</span>: "1.1.0",
+  <span class="o">"ok"</span>: <span class="ok">true</span>,
+  <span class="o">"data"</span>: { "version": "1.1.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
+  <span class="o">"warnings"</span>: [],
+  <span class="o">"error"</span>: null
+}</pre>
+    <p><code>tw mcp</code> serves the read-only commands to AI agents such as Claude Code over MCP. Secrets in results are redacted, and every call is written to the audit log. Nothing it exposes kills, deletes, writes or runs anything.</p>
+  </div>
+
+  <!-- Tab 4: about -->
+  <div class="pane" id="about" role="tabpanel" aria-label="About and contributing">
+    <h2># About</h2>
+    <p>ToolWright is free and open source (MIT). It is one Go binary with no runtime dependencies, built for Debian and Ubuntu.</p>
+    <h2># Contribute</h2>
+    <p>Bug reports, ideas and pull requests are all welcome. Issues labelled <a href="https://github.com/shariffcc/toolwright/labels/good%20first%20issue" target="_blank" rel="noopener">good first issue</a> are a good place to start, and <a href="https://github.com/shariffcc/toolwright/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING.md</a> explains the setup and the rules. Testing on your machine and reporting what breaks helps a lot too.</p>
+    <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c">git clone https://github.com/&lt;you&gt;/toolwright.git &amp;&amp; cd toolwright &amp;&amp; make check</span></div>
+    <h2># Credits</h2>
+    <p class="m">Made by <a href="https://shariff.cc" target="_blank" rel="noopener">Sharif</a> · MIT license · Built with Cobra, Lip Gloss, Huh, gopsutil, go-toml and the MCP Go SDK. Debian and Ubuntu are trademarks of their owners; this site is not affiliated with them.</p>
+  </div>
+</section>
+</div>
+
+<!-- Documentation overview: opened from the dock or Activities -->
+<div class="overview" id="overview" hidden role="dialog" aria-label="All commands and documentation">
+  <input class="search" id="search" type="search" placeholder="Type to search commands" aria-label="Search commands">
+  <div class="grid" id="grid"></div>
+  <h3>Guides</h3>
+  <div class="grid">
+    <a href="https://github.com/shariffcc/toolwright#readme" target="_blank" rel="noopener"><span class="ic alt">MD</span><b>README</b><small>Overview and examples</small></a>
+    <a href="https://github.com/shariffcc/toolwright/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener"><span class="ic alt">PR</span><b>Contributing</b><small>Setup, rules, first steps</small></a>
+    <a href="https://github.com/shariffcc/toolwright/releases" target="_blank" rel="noopener"><span class="ic alt">v</span><b>Releases</b><small>Changelog and downloads</small></a>
+    <a href="https://github.com/shariffcc/toolwright/issues" target="_blank" rel="noopener"><span class="ic alt">!</span><b>Issues</b><small>Report a bug, suggest an idea</small></a>
+  </div>
+</div>
+
+<!-- Sample outputs for the demo shell (tw's real plain output, sample data). -->
+<template id="out-sys"><pre>box · Debian GNU/Linux 12 (bookworm)
+  kernel:  6.1.0-18-amd64 (amd64)
+  uptime:  3d
+  cpu:     AMD Ryzen 7 5800U · 16 cores · 12% · load 0.52 0.41 0.30
+  memory:  6.0 GiB / 16.0 GiB (38%)
+  swap:    <span class="warn">disabled</span>
+  temp:    48°C (k10temp_tctl)
+  battery: 81% Discharging
+
+<span class="m">MOUNT  FS    SIZE       USED       FREE      USE%</span>
+/      ext4  500.0 GiB  460.0 GiB  40.0 GiB  <span class="bad">92%</span></pre></template>
+<template id="out-ports"><pre><span class="m">PROTO  ADDRESS    PORT  PID  PROCESS   USER      CONTAINER</span>
 udp    0.0.0.0    53    300  dnsmasq   root      -
 tcp    127.0.0.1  5432  200  postgres  postgres  -
-tcp    0.0.0.0    8080  -    ?         root      <span class="o">web</span></pre>
-    </div>
+tcp    0.0.0.0    8080  -    ?         root      <span class="o">web</span></pre></template>
+<template id="out-disk"><pre>/home/you · 120.0 GiB in 812345 files
+<span class="m">DIRECTORY   SIZE      FILES</span>
+~/projects  60.0 GiB  500000
+~/.cache    12.0 GiB  90000
 
-    <h2 class="h"># Where did my disk space go?</h2>
-    <div class="block">
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw clean --dry-run</span></div>
-<pre>Plan: clean up journal, docker, caches
+Space hogs (top 2 of 5) · 6.0 GiB
+<span class="m">KIND          PATH                         SIZE       UNCHANGED</span>
+node_modules  ~/projects/web/node_modules  900.0 MiB  6w
+target        ~/projects/cli/target        3.0 GiB    3d</pre></template>
+<template id="out-clean"><pre>Plan: clean up journal, docker, caches
 <span class="m">#  ACTION                                     SIZE       STATUS</span>
 1  Delete journal logs older than 7d          8.0 MiB    <span class="warn">needs sudo</span>
 2  Remove stopped docker container old-db     12.0 KiB   <span class="ok">ready</span>
 3  Remove dangling docker image a1b2c3d4e5f6  1.1 GiB    <span class="ok">ready</span>
 4  Delete the Go build cache                  651.8 MiB  <span class="ok">ready</span>
 Estimated space freed: <span class="o">1.7 GiB</span>
-<span class="m">· dry run: nothing was changed</span></pre>
-    </div>
-
-    <h2 class="h"># Which repos have work I forgot to push?</h2>
-    <div class="block">
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw repos</span></div>
-<pre><span class="m">REPO  BRANCH      DIRTY      AHEAD  BEHIND  UNPUSHED  STASH  LAST COMMIT  STATUS</span>
+<span class="m">· dry run: nothing was changed</span></pre></template>
+<template id="out-repos"><pre><span class="m">REPO  BRANCH      DIRTY      AHEAD  BEHIND  UNPUSHED  STASH  LAST COMMIT  STATUS</span>
 api   main        -          -      -       -         -      2d ago       <span class="ok">ok</span>
 web   feat/login  3 (1 new)  2      -       2         1      5w ago       <span class="warn">dirty, unpushed, stash</span>
 old   (detached)  -          -      4       -         -      1y ago       <span class="warn">detached, behind</span>
-3 repo(s), 2 need attention</pre>
-    </div>
+3 repo(s), 2 need attention</pre></template>
+<template id="out-env"><pre>/home/you/api · template: .env.example
+  files: .env (3 keys)
 
-    <h2 class="h"># Is my certificate about to expire?</h2>
-    <div class="block">
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw ssl example.com old.example.com</span></div>
-<pre><span class="m">DOMAIN           STATUS    DAYS  EXPIRES     ISSUER      TLS</span>
+<span class="bad">✗</span> .env  PORT is in .env.example but missing from .env
+    → add PORT=... to .env
+<span class="bad">✗</span> .env:2  API_KEY is empty
+    → set a value for API_KEY in .env
+<span class="m">· .env:3  DEBUG is not in .env.example</span>
+
+<span class="bad">✗ 2 problem(s)</span></pre></template>
+<template id="out-ssl"><pre><span class="m">DOMAIN           STATUS    DAYS  EXPIRES     ISSUER      TLS</span>
 example.com      <span class="ok">ok</span>        73    2027-02-22  Example CA  TLS 1.3
 old.example.com  <span class="warn">expiring</span>  5     2027-02-22  Example CA  TLS 1.2
-<span class="bad">tw: 1 of 2 certificate(s) need attention</span></pre>
-    </div>
+<span class="bad">tw: 1 of 2 certificate(s) need attention</span></pre></template>
+<template id="out-proc"><pre><span class="m">PID   USER      CPU%   RSS        MEM%  AGE  COMMAND</span>
+4242  you       <span class="warn">187.4</span>  812.0 MiB  5.1%  3h   node /home/you/projects/api/node_modules/.bin/next dev --port 3000 --…
+911   postgres  2.0    64.0 MiB   0.4%  2d   postgres: checkpointer
+77    root      0.5    0 B        0.0%  2d   [kswapd0]</pre></template>
+<template id="out-docker"><pre>4 container(s), 2 running, <span class="warn">2 with problems</span>
+<span class="m">NAME     IMAGE       STATE                RESTARTS  CPU%  MEM        LOG         PORTS</span>
+api      app:latest  <span class="bad">running (unhealthy)</span>  0         87.5  300.0 MiB  -           -
+worker   app:latest  <span class="bad">restarting</span>           12        -     -          needs sudo  -
+web      nginx:1.27  <span class="ok">running (healthy)</span>    0         1.5   20.0 MiB   48.0 MiB    8080->80/tcp, 127.0.0.1:9000->9000/tcp
+migrate  app:latest  exited (0)           0         -     -          -           -
 
-    <h2 class="h"># Safe by default</h2>
-    <div class="block">
-      <ol class="steps">
-        <li>Anything that deletes or stops something prints a plan first.</li>
-        <li><code>--dry-run</code> stops there and changes nothing.</li>
-        <li>It asks before acting, and refuses instead of hanging in scripts.</li>
-        <li>System folders, mount points, PID 1 and containers are off-limits.</li>
-        <li>Every action is logged to <code>~/.local/state/toolwright/</code>.</li>
-      </ol>
-    </div>
+  images:   12 (3 dangling, 450.0 MiB)
+  volumes:  5 (2 unused, 1.2 GiB)
+  networks: app_default, bridge, host, none
+  disk:     images 5.0 GiB, containers 12.0 MiB, volumes 2.0 GiB, build cache 800.0 MiB</pre></template>
+<template id="out-service"><pre><span class="m">SERVICE         STATE                    RESTARTS  MEMORY    DESCRIPTION</span>
+backup.service  <span class="bad">failed/failed</span>            0         -         Nightly backup
+worker.service  <span class="warn">activating/auto-restart</span>  7         48.0 MiB  Queue worker
+<span class="bad">tw: 1 failed service(s)</span></pre></template>
+<template id="out-updates"><pre>3 update(s) pending, <span class="bad">1 security</span>
+  lists updated: 3h ago
+  held:          docker-ce
+  phasing:       1 deferred by Ubuntu's phased rollout
+  reboot:        <span class="warn">required (linux-base)</span>
+<span class="m">PACKAGE                       INSTALLED             NEW                             FROM</span>
+tar                           1.35+dfsg-3ubuntu0.4  1.35+dfsg-3ubuntu0.5  <span class="bad">security</span>  noble-security
+curl                          8.5.0-2ubuntu10.5     8.5.0-2ubuntu10.6               noble-updates
+linux-image-6.8.0-50-generic  (new)                 6.8.0-50.51                     noble-updates</pre></template>
+<template id="out-cron"><pre><span class="m">NEXT              SCHEDULE                        COMMAND                                             USER  SOURCE</span>
+14:05             Every 5 minutes                 echo hi                                             you   crontab -l:1
+tomorrow 06:25    Every day at 06:25              /etc/cron.daily/dpkg                                root  /etc/cron.daily/dpkg (/etc/crontab:19)
+2026-12-20 03:30  Every Sunday at 03:30           test -e /run/systemd/system || SERVICE_MODE=1 /us…  root  /etc/cron.d/e2scrub_all:1
+2027-01-01 00:00  On day 1 of the month at 00:00  logrotate.service                                   -     logrotate.timer
+-                 Every Monday at 00:00           fstrim.service                                      -     fstrim.timer</pre></template>
+<template id="out-boot"><pre>Boot took <span class="o">16.422s</span>
+  firmware:  3.12s
+  loader:    1.002s
+  kernel:    2.5s
+  userspace: 9.8s
+  target:    graphical.target after 9.7s in userspace
 
-    <h2 class="h"># Made for scripts and AI agents too</h2>
-    <div class="block">
-      <p>Add <code>--json</code> to any command and you get the same shape every time. On failure, <code>ok</code> is <code>false</code> and <code>error</code> has a stable code, like <code>check_failed</code> (exit 3).</p>
-      <div class="cmd"><span class="ps">~ $</span> <span class="c">tw version --json</span></div>
-<pre>{
+<span class="m">TOOK   SLOWEST UNITS</span>
+<span class="warn">6.1s</span>   NetworkManager-wait-online.service
+840ms  apt-daily.service
+
+Critical chain (@ became active, + took to start):
+graphical.target @9.7s
+  multi-user.target @9.7s
+    docker.service @7.2s +2.5s</pre></template>
+<template id="out-audit"><pre><span class="m">TIME                 CALLER  TOOL   ACTION                               RESULT                USER</span>
+2026-12-13 09:30:00  cli     clean  clean.apt-cache apt-get clean        <span class="ok">done</span>                  you (sudo)
+2026-12-13 09:31:00  cli     ports  ports.kill.pid-4242 node (pid 4242)  <span class="bad">failed</span>                you
+2026-12-13 09:32:00  mcp     ssl    mcp.ssl                              <span class="warn">error (check_failed)</span>  you</pre></template>
+<template id="out-mcp"><pre>Add Toolwright to Claude Code:
+
+  <span class="c">claude mcp add toolwright -- tw mcp</span>
+
+Other MCP clients: add this to their JSON config:
+
+{
+  "mcpServers": {
+    "toolwright": {
+      "command": "tw",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
+<span class="m">· tw never edits these config files itself</span></pre></template>
+<template id="out-version"><pre>tw 1.1.0 (go1.27.5, linux/amd64)</pre></template>
+<template id="out-version-json"><pre>{
   <span class="o">"tool"</span>: "version",
-  <span class="o">"version"</span>: "1.0.0",
+  <span class="o">"version"</span>: "1.1.0",
   <span class="o">"ok"</span>: <span class="ok">true</span>,
-  <span class="o">"data"</span>: { "version": "1.0.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
+  <span class="o">"data"</span>: { "version": "1.1.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
   <span class="o">"warnings"</span>: [],
   <span class="o">"error"</span>: null
-}</pre>
-    </div>
+}</pre></template>
 
-    <h2 class="h" id="install"># Install (Debian 12+, Ubuntu 22.04+; amd64, arm64)</h2>
-    <div class="block">
-      <div class="cmd copyline"><span><span class="ps">~ $</span> <span class="c" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/install.sh | sh</span></span><button class="copy" type="button" data-copy="install-cmd">copy</button></div>
-      <p class="m" style="margin-top:6px">Downloads the .deb for your machine from the latest release, verifies its checksum and installs it with apt.
-      If another program already owns /usr/bin/tw, only <span class="c">toolwright</span> is installed. Or grab the .deb from the
-      <a href="https://github.com/shariffcc/toolwright/releases">releases page</a>.</p>
-      <div class="cmd copyline" style="margin-top:10px"><span><span class="ps">~ $</span> <span class="c" id="go-cmd">go install github.com/shariffcc/toolwright/cmd/tw@latest</span></span><button class="copy" type="button" data-copy="go-cmd">copy</button></div>
-      <p class="m" style="margin-top:6px">With Go installed, this works too. Works from any shell: bash, zsh or fish.
-      More in the <a href="https://github.com/shariffcc/toolwright#readme">README</a> · <a href="https://github.com/shariffcc/toolwright">GitHub</a> · <a href="https://github.com/shariffcc/toolwright/blob/main/CONTRIBUTING.md">Contributing</a></p>
-    </div>
-
-    <div class="cmd"><span class="ps">~ $</span> <span class="cursor" aria-hidden="true"></span></div>
-  </main>
-</div>
-<footer>
-  <span>Made by <a href="https://shariff.cc">Sharif</a> · MIT license</span>
-  <span>Built with Cobra, Lip Gloss, Huh, gopsutil and go-toml. Debian and Ubuntu are trademarks of their owners.</span>
-</footer>
 <script>
-for (const b of document.querySelectorAll('.copy')) {
-  b.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
-    b.textContent = 'copied';
-    setTimeout(() => (b.textContent = 'copy'), 1500);
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GH = 'https://github.com/shariffcc/toolwright';
+
+  /* ---------- wallpaper swirl and clock ---------- */
+  {
+    let d = '';
+    for (let i = 0; i <= 420; i++) {
+      const t = i / 420 * 5.2 * Math.PI, r = 18 + 15.5 * t;
+      d += (i ? ' L' : 'M') + (500 + r * Math.cos(t - Math.PI / 2)).toFixed(1) + ' ' + (500 + r * Math.sin(t - Math.PI / 2)).toFixed(1);
+    }
+    $('#swirl').setAttribute('d', d);
+    const clock = $('#clock');
+    const tick = () => {
+      clock.textContent = new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+    };
+    tick(); setInterval(tick, 15000);
+  }
+
+  /* ---------- commands, read from the help list in the page ---------- */
+  const COMMANDS = $$('#commands a').map(a => ({ name: a.textContent, href: a.href, desc: a.nextElementSibling.textContent }));
+  const byName = Object.fromEntries(COMMANDS.map(c => [c.name, c]));
+  const DEMO = {
+    'tw sys': 'sys', 'tw ports': 'ports', 'tw disk': 'disk', 'tw clean --dry-run': 'clean', 'tw repos': 'repos',
+    'tw env': 'env', 'tw ssl': 'ssl', 'tw proc': 'proc', 'tw docker': 'docker', 'tw service': 'service',
+    'tw updates': 'updates', 'tw cron': 'cron', 'tw boot': 'boot', 'tw audit': 'audit',
+    'tw mcp install claude': 'mcp', 'tw version': 'version', 'tw --version': 'version', 'tw version --json': 'version-json',
+  };
+  const FLAGS = {
+    clean: ['--dry-run', '--yes', '--only', '--skip'], ssl: ['example.com', '--warn-days'], proc: ['--sort', '--all', '--json'],
+    service: ['--user', '--all', '--json'], version: ['--json'], mcp: ['install', '--offline'], ports: ['kill', '--all', '--json'],
+    disk: ['--top', '--min-size'], repos: ['pull', '--dirty', '--fetch'], config: ['init', 'edit', 'show'], completion: ['bash', 'zsh', 'fish'],
+  };
+  const BUILTINS = ['help', 'clear', 'history', 'ls', 'pwd', 'whoami', 'date', 'uname', 'echo', 'cat', 'cd', 'man', 'docs', 'install', 'github', 'contribute', 'exit', 'sudo'];
+  const FIRST = ['tw', 'toolwright', ...BUILTINS];
+  const SUGGEST = ['tw help', ...Object.keys(DEMO).filter(k => k !== 'tw --version'), 'tw clean --dry-run --only docker', 'clear', 'install', 'contribute'];
+
+  /* ---------- tabs, window controls, dock, overview ---------- */
+  const win = $('#window'), input = $('#cmd'), shell = $('#shell');
+  const tabs = $$('[role=tab]');
+  function showTab(id, focus = true) {
+    if (!tabs.some(t => t.dataset.tab === id)) id = 'shell';
+    win.classList.remove('gone');
+    for (const t of tabs) {
+      const on = t.dataset.tab === id;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      $('#' + t.dataset.tab).hidden = !on;
+    }
+    history.replaceState(null, '', id === 'shell' ? location.pathname + location.search : '#' + id);
+    if (id === 'shell' && focus) input.focus({ preventScroll: true });
+    closeOverview();
+  }
+  for (const t of tabs) {
+    t.addEventListener('click', e => { e.preventDefault(); showTab(t.dataset.tab); });
+    t.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const i = (tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      showTab(tabs[i].dataset.tab, false); tabs[i].focus();
+    });
+  }
+  $$('.dock [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $$('[data-win]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.win === 'max') win.classList.toggle('max');
+    else { win.classList.add('gone'); $('.dock .item.running').focus(); }
+  }));
+
+  const overview = $('#overview'), search = $('#search'), grid = $('#grid');
+  grid.innerHTML = '';
+  for (const c of COMMANDS) {
+    const a = document.createElement('a');
+    a.href = c.href; a.target = '_blank'; a.rel = 'noopener'; a.dataset.name = c.name;
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = c.name.slice(0, 2);
+    const b = document.createElement('b'); b.textContent = 'tw ' + c.name;
+    const s = document.createElement('small'); s.textContent = c.desc;
+    a.append(ic, b, s); grid.append(a);
+  }
+  function openOverview() { overview.hidden = false; $$('.dock [data-open]').forEach(b => b.classList.add('open')); search.value = ''; filter(); search.focus(); }
+  function closeOverview() { overview.hidden = true; $$('.dock [data-open]').forEach(b => b.classList.remove('open')); }
+  function filter() {
+    const q = search.value.trim().toLowerCase();
+    for (const a of grid.children) a.hidden = q && !(a.dataset.name + ' ' + a.textContent).toLowerCase().includes(q);
+  }
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const a = [...grid.children].find(x => !x.hidden); if (a) window.open(a.href, '_blank', 'noopener'); }
   });
-}
+  $$('[data-open=overview]').forEach(b => b.addEventListener('click', () => overview.hidden ? openOverview() : closeOverview()));
+  overview.addEventListener('click', e => { if (e.target === overview) closeOverview(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !overview.hidden) { closeOverview(); showTab('shell'); } });
+
+  for (const b of $$('.copy')) {
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText($('#' + b.dataset.copy).textContent); b.textContent = 'copied'; }
+      catch { b.textContent = 'select it'; }
+      setTimeout(() => (b.textContent = 'copy'), 1500);
+    });
+  }
+
+  /* ---------- the shell ---------- */
+  const log = $('#log'), hl = $('#hl'), menu = $('#menu');
+  const hist = [];
+  let histIdx = 0, draft = '', ghost = '', busy = false;
+  let comp = null; // tab-completion state: { start, items, i }
+
+  const tokens = v => v.split(/(\s+)/);
+  function highlighted(v, withGhost) {
+    const frag = document.createDocumentFragment();
+    let first = true;
+    for (const part of tokens(v)) {
+      if (!part) continue;
+      const s = document.createElement('span');
+      s.textContent = part;
+      if (/\S/.test(part)) {
+        if (first) { s.className = FIRST.includes(part) ? 'cmd-ok' : 'cmd-bad'; first = false; }
+        else if (part.startsWith('-')) s.className = 'flag';
+      }
+      frag.append(s);
+    }
+    if (withGhost && ghost) { const g = document.createElement('span'); g.className = 'ghost'; g.textContent = ghost; frag.append(g); }
+    return frag;
+  }
+  function suggestionFor(v) {
+    if (!v.trim() || input.selectionStart !== v.length) return '';
+    const pool = [...hist.slice().reverse(), ...SUGGEST];
+    const hit = pool.find(s => s.startsWith(v) && s.length > v.length);
+    return hit ? hit.slice(v.length) : '';
+  }
+  function render() {
+    ghost = suggestionFor(input.value);
+    hl.replaceChildren(highlighted(input.value, true));
+    hl.style.transform = 'translateX(' + -input.scrollLeft + 'px)';
+  }
+  function scrollDown() { shell.scrollTop = shell.scrollHeight; }
+  function closeMenu() { comp = null; menu.hidden = true; menu.replaceChildren(); }
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function link(href, text) { const a = el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  function print(...nodes) { const d = el('div', 'line'); d.append(...nodes); log.append(d); return d; }
+  function demo(id) { log.append($('#out-' + id).content.cloneNode(true)); }
+  function docsLine(c) { print(el('span', 'c', 'tw ' + c.name), document.createTextNode(': ' + c.desc + '. Docs: '), link(c.href, 'docs/' + c.name + '.md')); }
+  function echo(v) {
+    const d = el('div', 'line');
+    const ps = el('span', 'ps'); ps.append(el('span', 'arrow', '➜'), document.createTextNode('  '), el('span', 'cwd', '~'));
+    d.append(ps, document.createTextNode(' '), highlighted(v, false));
+    log.append(d);
+  }
+  function helpList() {
+    print(el('span', 'm', 'Usage: tw <command> [flags]'));
+    const h = $('#commands').cloneNode(true); h.removeAttribute('id'); h.style.display = 'grid';
+    log.append(h);
+    print(el('span', 'm', 'Every command takes --json. Try one: tw ports, tw docker, tw cron …'));
+  }
+
+  function runTw(args) {
+    const sub = args[0];
+    const key = ['tw', ...args].join(' ');
+    if (!sub || sub === 'help' || sub === '--help' || sub === '-h') return helpList();
+    if (DEMO[key]) return demo(DEMO[key]);
+    const c = byName[sub];
+    if (!c) {
+      print(el('span', 'bad', `Error: unknown command "${sub}" for "tw"`));
+      return print(document.createTextNode("Run 'tw --help' for usage."));
+    }
+    if (args.includes('--help') || args.includes('-h')) return docsLine(c);
+    if (sub === 'ssl') return demo('ssl');
+    if (sub === 'clean') {
+      demo('clean');
+      if (!args.includes('--dry-run')) print(el('span', 'm', '· this is a browser demo, so tw clean always runs as --dry-run here'));
+      return;
+    }
+    if (sub === 'mcp') {
+      print(document.createTextNode('tw mcp serves read-only tools to AI agents over stdin/stdout; an MCP client starts it for you.'));
+      return print(document.createTextNode('To set it up, run: '), el('span', 'c', 'tw mcp install claude'));
+    }
+    if (DEMO['tw ' + sub] && args.length > 1) {
+      demo(DEMO['tw ' + sub]);
+      return print(el('span', 'm', '· sample output: flags are ignored in this demo'));
+    }
+    print(document.createTextNode(`There's no sample output for tw ${sub} here. Install tw to run it for real, or read the docs: `), link(c.href, 'docs/' + c.name + '.md'));
+  }
+
+  function run(raw) {
+    closeMenu();
+    echo(raw);
+    const line = raw.trim().replace(/\s+/g, ' ');
+    if (line && hist[hist.length - 1] !== line) hist.push(line);
+    histIdx = hist.length; draft = '';
+    const [cmd, ...args] = line.split(' ');
+    switch (cmd) {
+      case '': break;
+      case 'tw': case 'toolwright': runTw(args); break;
+      case 'help': helpList(); break;
+      case 'clear': log.replaceChildren(); break;
+      case 'history': hist.forEach((h, i) => print(el('span', 'm', String(i + 1).padStart(4) + '  '), document.createTextNode(h))); break;
+      case 'ls': print(link(GH + '/tree/main/docs', 'docs/'), document.createTextNode('  '), link(GH + '#readme', 'README.md'), document.createTextNode('  '), link(GH + '/blob/main/CONTRIBUTING.md', 'CONTRIBUTING.md'), document.createTextNode('  '), link(GH + '/blob/main/LICENSE', 'LICENSE')); break;
+      case 'pwd': print(document.createTextNode('/home/you')); break;
+      case 'whoami': print(document.createTextNode('you')); break;
+      case 'date': print(document.createTextNode(new Date().toString())); break;
+      case 'uname': print(document.createTextNode(args.includes('-a') ? 'Linux debian 6.1.0-28-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.119-1 x86_64 GNU/Linux' : 'Linux')); break;
+      case 'echo': print(document.createTextNode(args.join(' '))); break;
+      case 'cd': break;
+      case 'cat': print(document.createTextNode('Read it on GitHub: '), link(GH + '#readme', 'github.com/shariffcc/toolwright')); break;
+      case 'man': case 'docs': {
+        const name = (args[0] || '').replace(/^tw-?/, '');
+        const c = byName[name];
+        if (c) docsLine(c); else print(document.createTextNode('All docs: '), link(GH + '/tree/main/docs', 'docs/'), document.createTextNode(' (try: docs ports)'));
+        break;
+      }
+      case 'install': case 'apt': case 'apt-get': case 'curl':
+        print(document.createTextNode('Install it on your machine (opening the install tab):'));
+        setTimeout(() => showTab('install', false), reduced ? 0 : 600);
+        break;
+      case 'github': print(link(GH, 'github.com/shariffcc/toolwright')); break;
+      case 'contribute': print(document.createTextNode('Bug reports, ideas and pull requests are welcome: '), link(GH + '/blob/main/CONTRIBUTING.md', 'CONTRIBUTING.md')); break;
+      case 'sudo': print(document.createTextNode('[sudo] password for you: '), el('span', 'm', 'nice try, this terminal is only a demo')); break;
+      case 'rm': print(el('span', 'warn', 'tw would show you a plan first. Try: tw clean --dry-run')); break;
+      case 'exit': print(el('span', 'm', 'Close the browser tab to leave. Or stay, and try tw docker.')); break;
+      default: print(el('span', 'bad', 'zsh: command not found: ' + cmd));
+    }
+    input.value = '';
+    render();
+    scrollDown();
+  }
+
+  /* Tab completion: complete the current word; with several matches, list
+     them like zsh and cycle through them on the next Tab. */
+  function candidates(v) {
+    const parts = v.split(' ');
+    const word = parts[parts.length - 1];
+    let pool;
+    if (parts.length === 1) pool = FIRST;
+    else if ((parts[0] === 'tw' || parts[0] === 'toolwright') && parts.length === 2) pool = ['help', ...COMMANDS.map(c => c.name)];
+    else if (parts[0] === 'tw' || parts[0] === 'toolwright') pool = FLAGS[parts[1]] || ['--json', '--help'];
+    else if (parts[0] === 'docs' || parts[0] === 'man') pool = COMMANDS.map(c => c.name);
+    else pool = [];
+    return { start: v.length - word.length, items: pool.filter(p => p.startsWith(word)) };
+  }
+  function complete(back) {
+    if (comp && comp.items.length > 1) {
+      comp.i = (comp.i + (back ? comp.items.length - 1 : 1)) % comp.items.length;
+      input.value = input.value.slice(0, comp.start) + comp.items[comp.i];
+      drawMenu(); render(); return;
+    }
+    const v = input.value;
+    const { start, items } = candidates(v);
+    if (!items.length) return;
+    if (items.length === 1) { input.value = v.slice(0, start) + items[0] + ' '; closeMenu(); render(); return; }
+    let pre = items[0];
+    for (const it of items) while (!it.startsWith(pre)) pre = pre.slice(0, -1);
+    input.value = v.slice(0, start) + pre;
+    comp = { start, items, i: -1 };
+    drawMenu(); render();
+  }
+  function drawMenu() {
+    menu.replaceChildren(...comp.items.map((it, i) => {
+      const s = el('span', i === comp.i ? 'sel' : null, it);
+      const c = byName[it];
+      if (c && input.value.split(' ').length === 2) s.title = c.desc;
+      return s;
+    }));
+    menu.hidden = false; scrollDown();
+  }
+
+  input.addEventListener('keydown', e => {
+    if (busy) { e.preventDefault(); return; }
+    const k = e.key;
+    if (k === 'Tab') { e.preventDefault(); complete(e.shiftKey); return; }
+    if (k !== 'Shift') { if (comp && k !== 'Tab') closeMenu(); }
+    if (k === 'Enter') { e.preventDefault(); run(input.value); return; }
+    if ((k === 'ArrowRight' || k === 'End') && ghost && input.selectionStart === input.value.length) {
+      e.preventDefault(); input.value += ghost; render(); return;
+    }
+    if (e.ctrlKey && (k === 'l' || k === 'L')) { e.preventDefault(); log.replaceChildren(); render(); return; }
+    if (e.ctrlKey && (k === 'c' || k === 'C') && input.selectionStart === input.selectionEnd) {
+      e.preventDefault(); echo(input.value + '^C'); input.value = ''; render(); scrollDown(); return;
+    }
+    if (e.ctrlKey && (k === 'u' || k === 'U')) { e.preventDefault(); input.value = ''; render(); return; }
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      e.preventDefault();
+      if (!hist.length) return;
+      if (histIdx === hist.length) draft = input.value;
+      histIdx = Math.max(0, Math.min(hist.length, histIdx + (k === 'ArrowUp' ? -1 : 1)));
+      input.value = histIdx === hist.length ? draft : hist[histIdx];
+      input.setSelectionRange(input.value.length, input.value.length);
+      render();
+    }
+  });
+  input.addEventListener('input', () => { closeMenu(); render(); });
+  for (const ev of ['keyup', 'click', 'scroll', 'select']) input.addEventListener(ev, render);
+
+  /* Tapping the gray suggestion accepts it (phones have no → key). */
+  input.addEventListener('pointerup', () => {
+    if (ghost && input.selectionStart === input.value.length && document.activeElement === input) {
+      const w = input.value.length * charWidth();
+      if (lastX - input.getBoundingClientRect().left > w + 2) { input.value += ghost; render(); }
+    }
+  });
+  let lastX = 0, cw = 0;
+  input.addEventListener('pointerdown', e => (lastX = e.clientX));
+  function charWidth() {
+    if (!cw) { const s = el('span', null, 'MMMMMMMMMM'); s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'; hl.parentNode.append(s); cw = s.getBoundingClientRect().width / 10; s.remove(); }
+    return cw;
+  }
+
+  /* Clicking anywhere in the shell focuses the prompt, unless it was a
+     link or button, or the user is selecting text. */
+  shell.addEventListener('click', e => {
+    if (e.target.closest('a, button, input') || String(getSelection())) return;
+    input.focus({ preventScroll: true });
+  });
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function typeAndRun(cmd) {
+    if (busy) return;
+    busy = true; closeMenu(); input.focus({ preventScroll: true }); input.value = '';
+    if (reduced) input.value = cmd;
+    else for (const ch of cmd) { input.value += ch; render(); scrollDown(); await sleep(24 + Math.random() * 30); }
+    render(); await sleep(reduced ? 0 : 180);
+    busy = false; run(input.value);
+  }
+  $$('#chips button').forEach(b => b.addEventListener('click', () => typeAndRun(b.textContent)));
+
+  showTab((location.hash || '#shell').slice(1), !matchMedia('(pointer: coarse)').matches);
+  addEventListener('hashchange', () => showTab((location.hash || '#shell').slice(1)));
+  render();
+})();
 </script>
 </body>
 </html>
