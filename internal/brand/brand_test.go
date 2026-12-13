@@ -119,7 +119,7 @@ func TestUTF8Locale(t *testing.T) {
 }
 
 func TestFontCoversBrandText(t *testing.T) {
-	for _, ch := range Tagline {
+	for _, ch := range Tagline + RepoURL + Website {
 		_, ok := font[ch]
 		assert.True(t, ok, "missing glyph %q", ch)
 	}
@@ -179,7 +179,7 @@ func TestRasterUsesSameColors(t *testing.T) {
 		px := img.NRGBAAt(rect.X, rect.Y)
 		assert.Equal(t, [3]uint8{r, g, b}, [3]uint8{px.R, px.G, px.B}, "role %d", rect.Role)
 	}
-	assert.Len(t, seen, int(RoleMuted), "every role except RoleNone is drawn")
+	assert.Len(t, seen, int(roleCount)-1, "every role except RoleNone is drawn")
 
 	// Background corner.
 	br, bg, bb := Dark.Background.RGB()

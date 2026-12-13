@@ -117,6 +117,7 @@ var (
 	screenColor = RGBHex("#2C001E") // the terminal screen
 	dotColor    = RGBHex("#FFFFFF") // title-bar buttons
 	markShadow  = RGBHex("#77216F") // TW drop shadow
+	lineColor   = RGBHex("#5E2750") // divider in the social preview
 	// markRows fades TW from white to peach, one color per Mark row.
 	markRows = ramp([]Color{RGBHex("#FFFFFF"), RGBHex("#F9A87B")}, len(Mark))
 	// wordRows spreads the orange gradient over the wordmark's cap height;
@@ -148,4 +149,6 @@ const (
 	Name     = "toolwright"
 	Wordmark = "ToolWright"
 	Tagline  = "Everyday Debian tools in one command."
+	RepoURL  = "github.com/shariffcc/toolwright"
+	Website  = "www.shariff.cc" // the author's site, credited in the social preview
 )

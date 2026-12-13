@@ -200,6 +200,6 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## Credits and license
 
-Made by [Sharif](https://github.com/shariffcc). Built with [Cobra](https://github.com/spf13/cobra), [Lip Gloss and Huh](https://github.com/charmbracelet), [gopsutil](https://github.com/shirou/gopsutil) and [go-toml](https://github.com/pelletier/go-toml).
+Made by [Sharif](https://shariff.cc). Built with [Cobra](https://github.com/spf13/cobra), [Lip Gloss and Huh](https://github.com/charmbracelet), [gopsutil](https://github.com/shirou/gopsutil) and [go-toml](https://github.com/pelletier/go-toml).
 
 ToolWright is free software under the [MIT license](LICENSE).

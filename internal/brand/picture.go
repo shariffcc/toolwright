@@ -14,6 +14,10 @@ const (
 	RoleText        // "Tool": theme text color
 	RoleAccent      // "Wright": orange gradient color of Paint.Row
 	RoleMuted       // tagline
+	RoleLine        // divider line in the social preview
+	RoleIcon        // footer icon, color iconPalette[Paint.Row]
+
+	roleCount // number of roles; keep last
 )
 
 // Paint is one pixel: its role plus, for gradients, the row that picks the
@@ -43,6 +47,10 @@ func (p Paint) Color(t Theme) Color {
 		return wordRows[min(p.Row, len(wordRows)-1)]
 	case RoleMuted:
 		return t.Muted
+	case RoleLine:
+		return lineColor
+	case RoleIcon:
+		return iconPalette[p.Row]
 	}
 	return t.Background
 }

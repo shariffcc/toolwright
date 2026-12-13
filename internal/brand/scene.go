@@ -72,26 +72,61 @@ func LogoScene() Scene {
 	return s
 }
 
-// SocialScene is the 1280×640 GitHub social preview: the logo centered, with
-// the tagline centered under the wordmark. One unit is one output pixel.
+// SocialScene is the 1280×640 GitHub social preview: the logo with the
+// tagline centered under the wordmark, then a divider and a footer with the
+// repo link on the left and the author's site on the right. One unit is one
+// output pixel.
 func SocialScene() Scene {
 	const w, h = 1280, 640
 	const unit, gap = 14, 40
+	const footTop, iconUnit, footUnit = 530, 2, 3
 	p := LogoPicture()
 	logoW, logoH := p.W*unit, p.H*unit
 	// The tagline uses the biggest pixel size (up to 4) that still fits
 	// under the wordmark.
 	tagUnit := 4
-	tagW := func() int { return (len([]rune(Tagline))*(glyphW+1) - 1) * tagUnit }
-	for tagUnit > 1 && tagW() > wordW()*unit {
+	for tagUnit > 1 && textWidth(Tagline)*tagUnit > wordW()*unit {
 		tagUnit--
 	}
 	tagH := glyphH * tagUnit
 
-	x, y := (w-logoW)/2, (h-logoH-gap-tagH)/2
+	// The logo and tagline are centered in the space above the footer.
+	x, y := (w-logoW)/2, (footTop-logoH-gap-tagH)/2
 	s := Scene{W: w, H: h}
 	s.addPicture(p, x, y, unit)
-	tagX := x + wordX*unit + (wordW()*unit-tagW())/2 // centered under the wordmark
+	tagX := x + wordX*unit + (wordW()*unit-textWidth(Tagline)*tagUnit)/2
 	s.addText(Tagline, tagX, y+logoH+gap, tagUnit, Paint{Role: RoleMuted})
+
+	// Footer: a divider as wide as the logo, then the two links, each with
+	// its icon, aligned to the logo's left and right edges.
+	left, right := x, x+logoW
+	s.Rects = append(s.Rects, Rect{X: left, Y: footTop, W: logoW, H: 2, Paint: Paint{Role: RoleLine}})
+	iconSize := len(githubIcon) * iconUnit
+	iconY := footTop + 28
+	// Center the letters' cap height (7 font rows) on the icon.
+	textY := iconY + (iconSize-7*footUnit)/2
+	const iconGap = 14
+
+	s.addIcon(githubIcon, left, iconY, iconUnit, githubIconPaints)
+	s.addText(RepoURL, left+iconSize+iconGap, textY, footUnit, Paint{Role: RoleText})
+
+	siteX := right - textWidth(Website)*footUnit
+	s.addIcon(siteIcon, siteX-iconGap-iconSize, iconY, iconUnit, siteIconPaints)
+	s.addText(Website, siteX, textY, footUnit, Paint{Role: RoleText})
 	return s
 }
+
+// addIcon draws a small grid icon; paints maps each character to a pixel and
+// anything else (like '.') is left empty.
+func (s *Scene) addIcon(rows []string, x, y, unit int, paints map[rune]Paint) {
+	p := newPicture(len(rows[0]), len(rows))
+	for r, line := range rows {
+		for c, ch := range line {
+			p.Px[r][c] = paints[ch] // missing keys give the zero Paint: empty
+		}
+	}
+	s.addPicture(p, x, y, unit)
+}
+
+// textWidth is the width of s in the small pixel font, in font pixels.
+func textWidth(s string) int { return len([]rune(s))*(glyphW+1) - 1 }
