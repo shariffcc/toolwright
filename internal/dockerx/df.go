@@ -12,6 +12,9 @@ import (
 // DiskUsage is the subset of GET /system/df that `tw clean` and `tw disk`
 // need. Field names mirror Docker's JSON.
 type DiskUsage struct {
+	// LayersSize is the disk all images take, shared layers counted once
+	// (summing ImageUsage.Size would count them once per image).
+	LayersSize int64             `json:"LayersSize"`
 	Images     []ImageUsage      `json:"Images"`
 	Containers []ContainerUsage  `json:"Containers"`
 	Volumes    []VolumeUsage     `json:"Volumes"`

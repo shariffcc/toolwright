@@ -110,7 +110,8 @@ func TestParseStatsFixtures(t *testing.T) {
 func TestComputeStatsCgroupV1Memory(t *testing.T) {
 	var r rawStats
 	r.Memory.Usage, r.Memory.Limit = 1000, 4000
-	r.Memory.Stats = map[string]int64{"total_inactive_file": 200}
+	// v1 has both keys; the hierarchical total is the one docker stats uses.
+	r.Memory.Stats = map[string]int64{"total_inactive_file": 200, "inactive_file": 50}
 	r.CPU.Usage.Total, r.CPU.System = 300, 2000
 	r.CPU.Usage.PerCPU = []uint64{1, 2} // v1: CPU count from per-CPU usage
 	r.PreCPU.Usage.Total, r.PreCPU.System = 100, 1000

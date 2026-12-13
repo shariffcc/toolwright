@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/shariffcc/toolwright/internal/testutil"
 )
 
 const systemDF = `{
@@ -43,6 +45,7 @@ func TestDiskUsageAndReclaimable(t *testing.T) {
 	u, err := New(sock).DiskUsage(context.Background())
 	require.NoError(t, err)
 	assert.Len(t, u.Images, 4)
+	assert.EqualValues(t, 123, u.LayersSize)
 
 	assert.Equal(t, Reclaimable{
 		DanglingImages: 2, DanglingImagesBytes: 800 + 500,
@@ -110,4 +113,29 @@ func TestStoppedAndDangling(t *testing.T) {
 	}
 	assert.Equal(t, []string{"x", "d", "c"}, cs)
 	assert.Equal(t, []string{"n", "z"}, is)
+}
+
+// A real response from a current daemon (dockerd 29.10, API 1.57, in a
+// throwaway docker:dind). API 1.57 adds ImageUsage-style summaries next to
+// the lists; the lists are what tw reads.
+func TestDiskUsageRealCapture(t *testing.T) {
+	body := testutil.Fixture(t, "docker/system-df.json")
+	sock := fakeDaemon(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
+	u, err := New(sock).DiskUsage(context.Background())
+	require.NoError(t, err)
+	assert.EqualValues(t, 6811749, u.LayersSize)
+	assert.Len(t, u.Images, 3)
+	assert.Len(t, u.Containers, 3)
+	assert.Len(t, u.Volumes, 2)
+	assert.Len(t, u.BuildCache, 5)
+
+	// By hand from the dump: one untagged unused image (RepoTags null,
+	// 6776801 - 6757060 shared), "done" and "crashed" stopped (4096 each),
+	// two unshared build cache records (8192 + 4096), "unused" (0 bytes).
+	assert.Equal(t, Reclaimable{
+		DanglingImages: 1, DanglingImagesBytes: 6776801 - 6757060,
+		StoppedContainers: 2, ContainersBytes: 8192,
+		BuildCacheRecords: 2, BuildCacheBytes: 12288,
+		UnusedVolumes: 1, UnusedVolumesBytes: 0,
+	}, u.Reclaimable())
 }

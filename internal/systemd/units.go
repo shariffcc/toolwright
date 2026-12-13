@@ -137,14 +137,71 @@ func (c Client) Show(ctx context.Context, unit string, props ...string) (Propert
 
 // ParseShow parses `systemctl show` output. systemctl prints properties in
 // its own order, not the order asked for, so this returns a map.
+//
+// A property can appear more than once (a timer with two OnBootSec=-style
+// triggers prints two TimersMonotonic= lines); the values are then joined
+// with "\n", and Values splits them again.
 func ParseShow(data []byte) Properties {
 	p := Properties{}
 	for _, line := range trimLines(string(data)) {
 		if k, v, ok := strings.Cut(line, "="); ok {
+			if old, seen := p[k]; seen {
+				v = old + "\n" + v
+			}
 			p[k] = v
 		}
 	}
 	return p
+}
+
+// Values returns every value of a property that can repeat; nil if unset.
+func (p Properties) Values(key string) []string {
+	v, ok := p[key]
+	if !ok || v == "" {
+		return nil
+	}
+	return strings.Split(v, "\n")
+}
+
+// ShowMany runs one `systemctl show -p ... -- <units...>` for many units,
+// which is far faster than one call per unit. systemctl prints one block
+// per unit, separated by a blank line, in the order the units were given
+// (checked on systemd 249, 252 and 255); a unit that does not exist gets a
+// block with LoadState=not-found. Id and LoadState are always asked for.
+func (c Client) ShowMany(ctx context.Context, units []string, props ...string) ([]Properties, error) {
+	if len(units) == 0 {
+		return nil, nil
+	}
+	for _, want := range []string{"Id", "LoadState"} {
+		if !slices.Contains(props, want) {
+			props = append(props, want)
+		}
+	}
+	args := append([]string{"show", "-p", strings.Join(props, ","), "--"}, units...)
+	out, err := c.systemctl(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	blocks := ParseShowMany(out)
+	if len(blocks) != len(units) {
+		// systemctl answers one block per unit it found; another count
+		// means a name matched nothing (or, as a pattern, several).
+		return nil, fmt.Errorf("%w: systemctl show returned %d unit(s) for %s", ErrNotFound, len(blocks), strings.Join(units, " "))
+	}
+	return blocks, nil
+}
+
+// ParseShowMany splits `systemctl show` output for several units into one
+// Properties per blank-line-separated block.
+func ParseShowMany(data []byte) []Properties {
+	var out []Properties
+	for _, block := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n\n") {
+		if strings.TrimSpace(block) == "" {
+			continue
+		}
+		out = append(out, ParseShow([]byte(block)))
+	}
+	return out
 }
 
 // Int returns a numeric property. "[not set]" (e.g. MemoryCurrent without

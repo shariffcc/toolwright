@@ -217,6 +217,19 @@ func TestJournalArgs(t *testing.T) {
 	assert.Equal(t, []string{want}, runner.Calls())
 }
 
+func TestJournalMatchesComeAfterDashDash(t *testing.T) {
+	want := "journalctl --no-pager --quiet --output=json --lines=10 -- _SYSTEMD_USER_UNIT=app.service _UID=1000 + USER_UNIT=app.service _UID=1000"
+	runner := &platformtest.FakeRunner{
+		Installed: map[string]bool{"journalctl": true},
+		Responses: map[string]platformtest.Response{want: {Stdout: ""}},
+	}
+	_, err := Client{Runner: runner, FS: bootedFS(t)}.Journal(context.Background(), JournalQuery{
+		Lines: 10, Matches: []string{"_SYSTEMD_USER_UNIT=app.service", "_UID=1000", "+", "USER_UNIT=app.service", "_UID=1000"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []string{want}, runner.Calls())
+}
+
 func TestSystemJournalReadable(t *testing.T) {
 	assert.True(t, SystemJournalReadable(0, nil))
 	assert.True(t, SystemJournalReadable(1000, []string{"users", "adm"}))
@@ -393,4 +406,69 @@ func TestTimersAndChainWrappers(t *testing.T) {
 	chain, err := c.CriticalChain(context.Background(), "graphical.target")
 	require.NoError(t, err)
 	assert.Equal(t, "graphical.target", chain[0].Unit)
+}
+
+// One show call for many units: blocks in argument order, a missing unit
+// included (real output from all three releases).
+func TestShowManyOnRealOutput(t *testing.T) {
+	const props = "Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp"
+	units := []string{"cron.service", "twfail.service", "twloop.service", "nosuchunit.service"}
+	for _, image := range testutil.FixtureImages {
+		t.Run(image, func(t *testing.T) {
+			runner := &platformtest.FakeRunner{
+				Installed: map[string]bool{"systemctl": true},
+				Responses: map[string]platformtest.Response{
+					"systemctl --no-pager show -p " + props + " -- " + strings.Join(units, " "): {Stdout: string(fixture(t, image, "show-multi.txt"))},
+				},
+			}
+			got, err := Client{Runner: runner, FS: bootedFS(t)}.ShowMany(context.Background(), units, strings.Split(props, ",")...)
+			require.NoError(t, err)
+			require.Len(t, got, 4)
+			for i, u := range units {
+				assert.Equal(t, u, got[i]["Id"])
+			}
+			assert.Equal(t, "running", got[0]["SubState"])
+			assert.Equal(t, "failed", got[1]["ActiveState"])
+			assert.Equal(t, "auto-restart", got[2]["SubState"], "between restarts")
+			assert.Equal(t, "activating", got[2]["ActiveState"])
+			assert.Equal(t, "not-found", got[3]["LoadState"])
+			_, ok := got[1].Int("MemoryCurrent")
+			assert.False(t, ok, "[not set]")
+		})
+	}
+}
+
+func TestParseShowRepeatedProperty(t *testing.T) {
+	blocks := ParseShowMany(fixture(t, "ubuntu-24.04", "timers-show.txt"))
+	require.NotEmpty(t, blocks)
+	var tmp Properties
+	for _, b := range blocks {
+		if b["Id"] == "systemd-tmpfiles-clean.timer" {
+			tmp = b
+		}
+	}
+	require.NotNil(t, tmp)
+	assert.Len(t, tmp.Values("TimersMonotonic"), 2)
+	assert.Nil(t, tmp.Values("TimersCalendar"))
+}
+
+// A glob that matches nothing gives no block at all: that is not found.
+func TestShowManyCountMismatchIsNotFound(t *testing.T) {
+	runner := &platformtest.FakeRunner{
+		Installed: map[string]bool{"systemctl": true},
+		Responses: map[string]platformtest.Response{"systemctl --no-pager show -p Id,LoadState -- zz*": {Stdout: ""}},
+	}
+	_, err := Client{Runner: runner, FS: bootedFS(t)}.ShowMany(context.Background(), []string{"zz*"}, "Id", "LoadState")
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+// Times of a minute or more are printed in several parts.
+func TestCriticalChainMultiPartDurations(t *testing.T) {
+	chain, err := ParseCriticalChain("graphical.target @1min 2.345s\n`-docker.service @1min 2.345s +1min 30.5s\n")
+	require.NoError(t, err)
+	require.Len(t, chain, 2)
+	want := time.Minute + 2345*time.Millisecond
+	assert.Equal(t, want, chain[0].At)
+	assert.Equal(t, want, chain[1].At)
+	assert.Equal(t, time.Minute+30500*time.Millisecond, chain[1].Took)
 }

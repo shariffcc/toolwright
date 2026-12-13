@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/shariffcc/toolwright/internal/platform"
+	"github.com/shariffcc/toolwright/internal/procfs"
 )
 
 // Process is what we know about a process holding a socket.
@@ -72,41 +73,17 @@ func socketInode(link string) (uint64, bool) {
 
 // readProcess reads name, command line, parent and start time of a process.
 func readProcess(fsys platform.FS, pid int) (Process, error) {
-	dir := path.Join("/proc", strconv.Itoa(pid))
-	p := Process{PID: pid}
-
-	stat, err := fsys.ReadFile(path.Join(dir, "stat"))
+	pr, err := procfs.Read(fsys, pid)
 	if err != nil {
-		return p, err
+		return Process{PID: pid}, err
 	}
-	// /proc/<pid>/stat: "1234 (name with spaces) S 1 ...". The name can
-	// contain spaces and parentheses, so split at the *last* ")".
-	s := string(stat)
-	if i := strings.LastIndexByte(s, ')'); i > 0 {
-		if open := strings.IndexByte(s, '('); open >= 0 && open < i {
-			p.Name = s[open+1 : i]
-		}
-		fields := strings.Fields(s[i+1:])
-		// fields[0] is the state (field 3); ppid is field 4, starttime field 22.
-		if len(fields) > 19 {
-			p.PPID, _ = strconv.Atoi(fields[1])
-			p.StartTime, _ = strconv.ParseUint(fields[19], 10, 64)
-		}
-	}
-	if comm, err := fsys.ReadFile(path.Join(dir, "comm")); err == nil {
-		p.Name = strings.TrimSpace(string(comm))
-	}
-	if cmd, err := fsys.ReadFile(path.Join(dir, "cmdline")); err == nil {
-		p.Command = strings.TrimSpace(strings.ReplaceAll(string(cmd), "\x00", " "))
-		if len(p.Command) > 200 {
-			p.Command = p.Command[:200] + "…"
-		}
-	}
+	p := Process{PID: pid, PPID: pr.PPID, Name: pr.Name, Command: pr.Command, StartTime: pr.StartTicks}
+	p.Command = procfs.CutCommand(p.Command, 200)
 	return p, nil
 }
 
 // isKernelThread reports whether p is a kernel thread (pid 2 or a child of
 // kthreadd), which must never be signalled.
 func (p Process) isKernelThread() bool {
-	return p.PID == 2 || p.PPID == 2
+	return procfs.Proc{PID: p.PID, PPID: p.PPID}.IsKernelThread()
 }

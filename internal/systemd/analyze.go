@@ -205,19 +205,25 @@ func ParseCriticalChain(out string) ([]ChainLink, error) {
 			continue
 		}
 		link := ChainLink{Unit: fields[0], Depth: depth}
-		for _, f := range fields[1:] {
-			switch {
-			case strings.HasPrefix(f, "@"):
-				d, err := ParseDuration(f[1:])
-				if err != nil {
-					return nil, fmt.Errorf("parsing critical-chain line %q: %w", line, err)
-				}
+		// A time can be several fields ("@1min 2.345s +1min 30.5s"): each
+		// runs from its "@" or "+" up to the next one.
+		for i := 1; i < len(fields); {
+			mark := fields[i][0]
+			if mark != '@' && mark != '+' {
+				i++
+				continue
+			}
+			parts := []string{fields[i][1:]}
+			for i++; i < len(fields) && fields[i][0] != '@' && fields[i][0] != '+'; i++ {
+				parts = append(parts, fields[i])
+			}
+			d, err := ParseDuration(strings.Join(parts, " "))
+			if err != nil {
+				return nil, fmt.Errorf("parsing critical-chain line %q: %w", line, err)
+			}
+			if mark == '@' {
 				link.At = d
-			case strings.HasPrefix(f, "+"):
-				d, err := ParseDuration(f[1:])
-				if err != nil {
-					return nil, fmt.Errorf("parsing critical-chain line %q: %w", line, err)
-				}
+			} else {
 				link.Took = d
 			}
 		}

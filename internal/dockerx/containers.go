@@ -274,11 +274,15 @@ func computeStats(r rawStats) Stats {
 	}
 
 	// Page cache can be dropped at any time, so like `docker stats` it is
-	// not counted: inactive_file on cgroup v2, total_inactive_file on v1.
+	// not counted. cgroup v1 reports both total_inactive_file (the whole
+	// hierarchy, the one to use) and inactive_file (this cgroup alone), so
+	// v1's key is checked first; v2 has only inactive_file.
 	s.MemUsage = r.Memory.Usage
-	if v, ok := r.Memory.Stats["inactive_file"]; ok && v < s.MemUsage {
-		s.MemUsage -= v
-	} else if v, ok := r.Memory.Stats["total_inactive_file"]; ok && v < s.MemUsage {
+	if v, ok := r.Memory.Stats["total_inactive_file"]; ok {
+		if v < s.MemUsage {
+			s.MemUsage -= v
+		}
+	} else if v, ok := r.Memory.Stats["inactive_file"]; ok && v < s.MemUsage {
 		s.MemUsage -= v
 	}
 	s.MemLimit = r.Memory.Limit

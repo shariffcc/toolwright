@@ -85,3 +85,21 @@ func TestPublishedPorts(t *testing.T) {
 		{Container: "dns", Proto: "udp", PublicPort: 5353, IP: "::"},
 	}, got)
 }
+
+func TestNetworks(t *testing.T) {
+	// Shape from the Engine API docs' NetworkList example.
+	sock := fakeDaemon(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/networks", r.URL.Path)
+		_, _ = w.Write([]byte(`[
+			{"Name":"bridge","Id":"f2de39df4171","Scope":"local","Driver":"bridge","Containers":{}},
+			{"Name":"app_default","Id":"7a3e4e1fd0c2","Scope":"local","Driver":"bridge"},
+			{"Name":"none","Id":"e086a3893b05","Scope":"local","Driver":"null"},
+			{"Name":"host","Id":"13e871235c67","Scope":"local","Driver":"host"}]`))
+	}))
+	nets, err := New(sock).Networks(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []Network{
+		{Name: "app_default", Driver: "bridge", Scope: "local"}, {Name: "bridge", Driver: "bridge", Scope: "local"},
+		{Name: "host", Driver: "host", Scope: "local"}, {Name: "none", Driver: "null", Scope: "local"},
+	}, nets)
+}

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -168,5 +169,30 @@ func (c *Client) PublishedPorts(ctx context.Context) ([]PublishedPort, error) {
 			out = append(out, PublishedPort{Container: name, Proto: p.Type, PublicPort: p.PublicPort, IP: p.IP})
 		}
 	}
+	return out, nil
+}
+
+// Network is one entry of GET /networks.
+type Network struct {
+	Name   string `json:"name"`
+	Driver string `json:"driver"` // bridge, host, null, overlay, macvlan...
+	Scope  string `json:"scope"`  // local or swarm
+}
+
+// Networks lists the daemon's networks, sorted by name.
+func (c *Client) Networks(ctx context.Context) ([]Network, error) {
+	var raw []struct {
+		Name   string `json:"Name"`
+		Driver string `json:"Driver"`
+		Scope  string `json:"Scope"`
+	}
+	if err := c.get(ctx, "/networks", nil, &raw); err != nil {
+		return nil, err
+	}
+	out := make([]Network, 0, len(raw))
+	for _, r := range raw {
+		out = append(out, Network{Name: r.Name, Driver: r.Driver, Scope: r.Scope})
+	}
+	slices.SortFunc(out, func(a, b Network) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
 }

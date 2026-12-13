@@ -31,6 +31,10 @@ type JournalQuery struct {
 	Lines       int      // last N entries (-n); 0 = no limit
 	Since       string   // journalctl --since syntax, e.g. "-24h" or "2026-12-13 08:00"
 	Priority    string   // e.g. "err" or "0..3"
+	// Matches are raw journal field matches, "FIELD=value", e.g.
+	// "_UID=1000". Different fields are ANDed, like the options above; a
+	// "+" between terms is OR (journalctl(1)).
+	Matches []string
 }
 
 // Journal runs `journalctl -o json` with the query and returns the entries,
@@ -57,6 +61,10 @@ func (c Client) Journal(ctx context.Context, q JournalQuery) ([]Entry, error) {
 	}
 	if q.Priority != "" {
 		args = append(args, "--priority="+q.Priority)
+	}
+	if len(q.Matches) > 0 {
+		// Matches are positional; "--" keeps them from being read as options.
+		args = append(append(args, "--"), q.Matches...)
 	}
 	out, err := c.run(ctx, "journalctl", args...)
 	if err != nil {
