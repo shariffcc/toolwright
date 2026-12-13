@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/shariffcc/toolwright/internal/apperr"
 	"github.com/shariffcc/toolwright/internal/confirm"
 	"github.com/shariffcc/toolwright/internal/dockerx"
 	"github.com/shariffcc/toolwright/internal/platform"
@@ -305,6 +306,8 @@ func TestPlanKillNothingListening(t *testing.T) {
 	_, _, err := PlanKill(context.Background(), killDeps(p, &fakeKiller{}), KillOptions{Port: 9999})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "nothing is listening on port 9999")
+	assert.Equal(t, apperr.CodeNotFound, apperr.CodeOf(err))
+	assert.Equal(t, apperr.ExitError, apperr.ExitCode(err), "still exit 1")
 }
 
 func TestKillExecutorSignalsAndWaits(t *testing.T) {

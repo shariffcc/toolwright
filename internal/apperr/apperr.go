@@ -20,6 +20,7 @@ type Code string
 // Error codes. Each one maps to exactly one exit code (see ExitCode).
 const (
 	CodeInternal             Code = "internal"              // exit 1
+	CodeNotFound             Code = "not_found"             // exit 1: the thing to act on does not exist
 	CodeUsage                Code = "usage"                 // exit 2
 	CodeCheckFailed          Code = "check_failed"          // exit 3
 	CodePermissionDenied     Code = "permission_denied"     // exit 4

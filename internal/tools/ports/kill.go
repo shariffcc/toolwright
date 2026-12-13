@@ -60,7 +60,7 @@ func PlanKill(ctx context.Context, d KillDeps, o KillOptions) (confirm.Plan, con
 		return confirm.Plan{}, nil, err
 	}
 	if len(res.Sockets) == 0 {
-		return confirm.Plan{}, nil, apperr.New(apperr.CodeInternal, "nothing is listening on port %d", o.Port)
+		return confirm.Plan{}, nil, apperr.New(apperr.CodeNotFound, "nothing is listening on port %d", o.Port)
 	}
 
 	sig, sigName := syscall.SIGTERM, "SIGTERM"

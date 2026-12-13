@@ -20,6 +20,7 @@ func TestExitCode(t *testing.T) {
 	}{
 		{"nil", nil, ExitOK},
 		{"plain error", errors.New("boom"), ExitError},
+		{"not found", New(CodeNotFound, "nothing on port 1"), ExitError},
 		{"usage", Usage("bad flag"), ExitUsage},
 		{"check failed", New(CodeCheckFailed, "cert expiring"), ExitCheckFailed},
 		{"permission", New(CodePermissionDenied, "nope"), ExitPermissionDenied},

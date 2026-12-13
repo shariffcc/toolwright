@@ -64,7 +64,7 @@ visible.
 | Code | When |
 |---|---|
 | 0 | listed / signalled (or nothing runnable, or dry run) |
-| 1 | nothing listens on the port, or the process survived |
+| 1 | nothing listens on the port (error code `not_found`), or the process survived |
 | 2 | invalid port |
 | 4 | not allowed to signal the process (try `sudo`) |
 | 5 | aborted, or confirmation needed without a terminal and no `--yes` |
