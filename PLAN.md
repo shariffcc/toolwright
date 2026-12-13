@@ -26,7 +26,7 @@ Pure text tricks (base64, JWT decode, regex) are **out of scope** for core featu
 - **Offline-first:** no command needs the internet unless its purpose is network-related.
 - **No telemetry, ever.**
 - **Safe by default:** every destructive action shows a preview, asks for confirmation, and supports `--dry-run` and `--yes`.
-- **Fast:** cold start under 50 ms, and no command blocks without a spinner or progress bar.
+- **Fast:** tw's own cold start under 50 ms (measured as `tw version`, plus package init with `GODEBUG=inittrace=1`), and no command blocks without a spinner or progress bar. A command's deliberate work is not startup: `tw sys` samples CPU for 250 ms by design.
 - **Consistent UX:** same flags, colors, table style and exit codes everywhere.
 
 ---
@@ -42,10 +42,10 @@ Pure text tricks (base64, JWT decode, regex) are **out of scope** for core featu
 | System info | `shirou/gopsutil/v4` |
 | Git | shell out to `git` (simpler, respects user config) |
 | Docker | Docker Engine API via unix socket using stdlib `net/http` (small internal client; `docker/docker/client` is too large for binary size and cold start) |
-| MCP | `mark3labs/mcp-go`, or the official Go SDK (`modelcontextprotocol/go-sdk`) if it is now the better choice: decided at the start of v1.1, with approval |
-| QR code (`tw share`) | a small pure-Go QR encoder, rendered with half-block characters: chosen at the start of v1.1, with approval |
+| MCP | official Go SDK `modelcontextprotocol/go-sdk` (exact version pinned). Chosen over `mark3labs/mcp-go` because Go runs every linked package's init on every command: mcp-go's JSON-schema dependency costs ~3.9 ms per run, go-sdk ~0.8 ms. go-sdk adds more binary size: measured in `tw`, 10,989,728 → 12,927,136 bytes (+1.94 MB; a bare test binary suggested ~4 MB vs mcp-go's ~1.7 MB, but tw already links much of what it uses), which the release notes record |
+| QR code (`tw share`) | `rsc.io/qr` (no dependencies), rendered with half-block characters |
 | Cron schedules | in-house parser (no dependency) |
-| DNS (`tw dns`) | standard library `net.Resolver`; a DNS library only if needed, with approval |
+| DNS (`tw dns`) | `golang.org/x/net/dns/dnsmessage`: needs the rcode (NXDOMAIN vs SERVFAIL vs timeout) and TTLs, and must never read `/etc/hosts`. Always queries the FQDN with a trailing dot, over UDP with a TCP fallback when the answer is truncated |
 | Clipboard (`tw history --copy`) | shell out to `wl-copy`, `xclip` or `xsel` (no dependency) |
 | Logging | `log/slog` |
 | Testing | std `testing`, `stretchr/testify`, golden files |
@@ -135,7 +135,7 @@ On failure `ok` is `false` and `error` is an object, never a bare string:
 ```json
 "error": { "code": "permission_denied", "message": "reading /proc/1/fd: permission denied (try sudo)" }
 ```
-`code` is a stable snake_case identifier (`usage`, `check_failed`, `permission_denied`, `aborted`, `confirmation_required`, `not_found`, `internal`) that maps to exactly one of the exit codes below (`not_found` and `internal` both exit 1). For destructive commands run with `--dry-run`, `data` holds the plan (see below).
+`code` is a stable snake_case identifier (`usage`, `check_failed`, `permission_denied`, `aborted`, `confirmation_required`, `not_found`, `internal`; v1.1 adds `network_unavailable`) that maps to exactly one of the exit codes below (`not_found`, `internal` and `network_unavailable` exit 1). `network_unavailable` is used by the v1.1 network commands (`net`, `dns`, `http`, `version --check`) when the network cannot be reached at all; v1.0 commands keep their current codes. For destructive commands run with `--dry-run`, `data` holds the plan (see below).
 
 ### Exit codes
 | Code | Meaning |
@@ -153,9 +153,9 @@ Only commands whose purpose is a check exit 3, and only for the condition listed
 |---|---|
 | `ssl` | a certificate has fewer than `--warn-days` days left |
 | `env` | any problem (with `--hook`: only leaks) |
-| `service` · v1.1 | a unit has failed |
-| `updates` · v1.1 | security updates are pending or a reboot is required |
-| `dns` · v1.1 | resolvers that answered disagree (a resolver that fails is a warning) |
+| `service` · v1.1 | a unit in the scope shown has failed (system units by default, user units only with `--user`) |
+| `updates` · v1.1 | security updates are pending or `/run/reboot-required` exists |
+| `dns` · v1.1 | resolvers that answered disagree on whether a record exists, or on NS/MX/TXT/CNAME; A/AAAA differences only with `--strict` (a resolver that fails is a warning) |
 | `http` · v1.1 | the final status is ≥ 400 or the request failed |
 | `ssh` · v1.1 | `~/.ssh` or a private key has unsafe permissions (a key without passphrase is a warning) |
 | `snapshot diff --check` · v1.1 | anything changed |
@@ -223,9 +223,9 @@ One-shot safe cleanup with an itemized preview and estimated freed space:
 - old kernels: delegated to apt's own autoremove logic (previewed with `apt-get -s autoremove`), so apt's rules protect the running and newest kernels; Toolwright never picks kernels itself
 - docker: dangling images and stopped containers, removed one by one by the IDs shown in the preview (each re-checked just before removal; never through Docker's prune endpoints). Build cache and unused volumes have no per-item removal outside prune, so they are reported with a hint, never removed.
 - `node_modules` not touched in N days (default 30) under configured project roots
-- user caches (npm/pnpm/yarn/go/pip; v1.1 adds `~/.cache/thumbnails`)
+- user caches (npm/pnpm/yarn/go/pip; v1.1 adds `~/.cache/thumbnails` to the `caches` category, listed in the v1.1 release notes because `tw clean --yes` then removes it too)
 - kernel metapackages that apt would autoremove (e.g. `linux-generic-hwe-24.04`) are separate **opt-in** actions with the warning "removing this stops kernel updates"
-- v1.1, category `trash`: items in the user's Trash (`~/.local/share/Trash`) whose `DeletionDate` is older than `[clean] trash_older_than` (default 30d). Each item is one action (the file or folder plus its `.trashinfo`), re-checked before removal.
+- v1.1, category `trash`: items in the user's Trash (`~/.local/share/Trash`) whose `DeletionDate` is older than `[clean] trash_older_than` (default 30d). Each item is one action (the file or folder plus its `.trashinfo`), re-checked before removal. `trash` is **not a default category**: it runs only when named in `--only trash`, so an existing `tw clean --yes` (e.g. in a cron job) never starts emptying the Trash.
 - v1.1, flatpak: unused runtimes are **reported** with the hint `flatpak uninstall --unused`, unless a read-only command lists exactly which refs would go; then each ref is its own action. Never `--unused` itself (same rule as docker prune).
 - Not cleaned, by design: `~/Downloads` (user files; use `tw dupes` or `tw disk`) and docker container logs (live, root-owned; `tw docker` reports their size).
 - Flags: `--only apt,docker`, `--skip kernels`, `--older-than 30d`
@@ -236,7 +236,10 @@ One-shot safe cleanup with an itemized preview and estimated freed space:
 Lists all scheduled jobs in plain English.
 - Sources: the current user's crontab (`crontab -l`), `/etc/crontab`, `/etc/cron.d/*`, the `/etc/cron.{hourly,daily,weekly,monthly}` folders, and systemd timers (system and `--user`). Other users' crontabs only when root; otherwise a warning says so.
 - Columns: schedule in plain English ("Every Monday at 02:00", "Every 5 minutes"), next run, command, user, source (`file:line` or timer unit). `--json` also has the raw expression.
-- Next run for cron lines is computed by tw with a small in-house parser: 5 fields, lists, ranges, steps, month and day names, `@daily`-style macros, the day-of-month/day-of-week OR rule, and `CRON_TZ`. For timers, systemd's own next-elapse time is used. No new dependency.
+- Next run for cron lines is computed by tw with a small in-house parser: 5 fields, lists, ranges, steps, month and day names, `@daily`-style macros, and the day-of-month/day-of-week OR rule as Debian's cron applies it (OR only when neither field starts with `*`, so `*/2` still counts as "any"). For timers, systemd's own next-elapse time is used. No new dependency.
+- Daylight saving time follows Debian cron's rules (cron(8), "Daylight Saving Time"), with a test for each transition. Debian's and Ubuntu's cron (3.0pl1, checked on Debian 12, Ubuntu 22.04 and 24.04) does not support `CRON_TZ` or per-user time zones, so a crontab that sets `CRON_TZ` gets a warning and its lines are computed in system local time.
+- `crontab -l` with no crontab exits 1 with "no crontab for <user>": that means no jobs, not an error.
+- The `/etc/cron.{hourly,daily,weekly,monthly}` folders take their schedule from the `run-parts` lines in `/etc/crontab`; when anacron is installed they show as run by anacron.
 
 **`tw proc [query]`** · v1.1
 Top processes by CPU or memory.
@@ -247,10 +250,11 @@ Top processes by CPU or memory.
 
 **`tw updates`** · v1.1 (check)
 Pending package updates, offline.
-- Never runs `apt update`. Shows how old apt's package lists are and suggests `sudo apt update` when they are more than a day old.
-- Pending upgrades from apt's simulation (`apt-get -s dist-upgrade` "Inst" lines, which include the origin; the `apt` CLI's output is not stable), marking those from a `-security` origin. Phased updates (Ubuntu) are counted separately when apt reports them.
-- Reboot required (`/var/run/reboot-required` and the `.pkgs` list) and held packages (`apt-mark showhold`).
-- Exit 3 if security updates are pending or a reboot is required. Without apt: skipped with a warning.
+- Never runs `apt update`. Shows how old apt's package lists are and suggests `sudo apt update` when they are more than a day old. The age comes from the mtime of `/var/lib/apt/lists/partial` (touched by every `apt update`, even when nothing changed) or `/var/lib/apt/periodic/update-success-stamp`, whichever is newer; the list files' own mtimes are the server's Last-Modified times and must not be used.
+- Line format (checked on all three): `Inst <pkg> [<old>] (<new> <origin>:<release>/<suite>[, <origin>:<release>/<suite>…] [<arch>])`. Security means any suite ending in `-security` (Debian 12's is now `oldstable-security`). Works without root.
+- Pending upgrades from apt's simulation (`apt-get -s dist-upgrade` "Inst" lines, which include the origin; the `apt` CLI's output is not stable), marking those from a `-security` origin. Phased updates (Ubuntu) are counted separately when apt reports them (none were phasing when the fact checks ran, even with `APT::Get::Never-Include-Phased-Updates=true` on Ubuntu 22.04 and 24.04, so that parser is tested with a constructed sample until a real one is captured).
+- Reboot required (`/run/reboot-required` and the `.pkgs` list) and held packages (`apt-mark showhold`). Debian usually never writes that file, so a running kernel older than the newest installed one is reported as a warning only.
+- Exit 3 if security updates are pending (an origin whose suite ends in `-security`) or `/run/reboot-required` exists. Without apt: skipped with a warning.
 
 **`tw boot`** · v1.1
 Why startup is slow: `systemd-analyze time` totals (firmware, loader, kernel, userspace), the slowest units from `systemd-analyze blame` (`--top N`, default 10) and `systemd-analyze critical-chain` for the default target. Read-only. Without systemd as PID 1: a warning, exit 0.
@@ -264,7 +268,8 @@ Duplicate files under a folder (default `$HOME`).
 **`tw snapshot`** · v1.1
 Save the machine's state now, compare it later (e.g. before and after an upgrade or an install script).
 - `tw snapshot [name]` writes `~/.local/state/toolwright/snapshots/<timestamp>[-name].json` (mode 0600, never overwrites): listening ports (proto, address, port, process name), installed packages (name, version), systemd services (enabled, running, failed), timers and cron jobs, docker containers (name, image, status), mounts, kernel, and users with a login shell. It reuses the other tools; no environment values, no file contents.
-- `tw snapshot list`, `tw snapshot diff [A] [B]` (default: latest snapshot vs now) shows added, removed and changed items per section. `--check` exits 3 if anything changed.
+- Each snapshot records `as_root`: root sees other users' crontabs and every process name, so the data differs.
+- `tw snapshot list`, `tw snapshot diff [A] [B]` (default: latest snapshot vs now) shows added, removed and changed items per section, with a warning when one side was taken as root and the other not. `--check` exits 3 if anything changed.
 - `tw snapshot rm <name>` goes through confirm. Saving a snapshot is not destructive, so it needs no confirmation.
 
 **`tw top`** · v1.2
@@ -280,8 +285,9 @@ Live TUI dashboard (bubbletea): CPU, memory, disk, network, top processes, conta
 
 **`tw dns <domain>`** · v1.1 (check)
 - Queries A, AAAA, CNAME, MX, TXT and NS (`--type` to pick) against `[dns] resolvers` (default about 8 public ones: Cloudflare, Google, Quad9, OpenDNS, AdGuard, Control D…) plus the system resolver, in parallel with a 2 s timeout per query.
-- Answers are sorted and compared per type: the table shows which resolvers agree. Exit 3 if resolvers that answered disagree; a failed resolver is a warning.
-- Standard library first (`net.Resolver` with a custom dialer per server). A DNS library only if needed (e.g. for TTLs), after approval.
+- Answers are sorted and compared per type: the table shows which resolvers agree, with TTLs and the rcode (NOERROR, NXDOMAIN, SERVFAIL, timeout).
+- Exit 3 if resolvers that answered disagree on whether a record exists (e.g. NXDOMAIN or no answer vs records), or on NS, MX, TXT or CNAME. A/AAAA differences are normal for CDNs and geo-DNS, so they are a warning unless `--strict`. A failed resolver is a warning.
+- Built on `golang.org/x/net/dns/dnsmessage`: always the FQDN with a trailing dot (no search domains), UDP with a TCP fallback when the answer is truncated, never `/etc/hosts`. The system resolver means the nameservers in `/etc/resolv.conf`, queried the same way. No network at all: `network_unavailable`.
 
 **`tw ssl <domain...>`** · v1.0
 For each domain: issuer, valid from/to, days left, SANs, chain validity, TLS version.
@@ -344,9 +350,9 @@ Interactive checklist for a fresh Debian/Ubuntu server. Each step is detected fi
 - `tw harden --check`: audit only, prints a score and what is missing
 
 **`tw service [name]`** · v1.1 (check)
-- `tw service` lists system and user services that have failed, are restarting, or restarted more than 3 times (`NRestarts`); `--all` lists every service with its state.
+- `tw service` lists system services (user services with `--user`) that have failed, are restarting, or restarted more than 3 times (`NRestarts`); `--all` lists every service with its state.
 - `tw service <name>`: state, since when, main PID, memory, restart count and the last 10 log lines (journal access for system units needs root or the `adm`/`systemd-journal` group; otherwise that part is blocked with a hint).
-- Exit 3 if any unit has failed. Prefer `systemctl … --output=json` where both Debian 12 and Ubuntu 24.04 support it; otherwise parse `--plain --no-legend`.
+- Exit 3 if a unit in the scope shown has failed: system units by default, user units only with `--user`. `tw service <name>` for a unit that does not exist: `not_found`. Under `sudo`, `--user` means `SUDO_USER`'s units (`--machine=<user>@.host`). `systemctl list-units` and `list-timers` use `--output=json` (works on systemd 249, 252 and 255: Ubuntu 22.04, Debian 12, Ubuntu 24.04). In `list-timers` JSON, `next`/`last` are µs since the epoch (0 = never) and `left` is not a duration, so it is ignored. `systemctl show` on a missing unit exits 0 with `LoadState=not-found`. Commands whose output tw parses run with `LC_ALL=C`.
 - Read-only in v1.1.
 
 **`tw service create|restart <name>`** · v1.2
@@ -360,7 +366,7 @@ Generates a systemd unit for an app (Node/Go/any command): working dir, env file
 - An unreadable file or journal is `permission_denied` with a hint (`adm` / `systemd-journal` group, or sudo).
 
 **`tw docker`** · v1.1
-- Containers (all): name, image, status, health, restart count, ports, and CPU% / memory for running ones (one-shot stats, in parallel, bounded, with a timeout).
+- Containers (all): name, image, status, health, restart count, ports, and CPU% / memory for running ones (one non-streaming stats call per container, `stream=false`, in parallel, bounded, with a timeout). Not `one-shot=true`: it leaves `precpu_stats` empty, so CPU% cannot be computed; `stream=false` takes about 1 s because the daemon samples twice.
 - Images (count, size, dangling), volumes (count, size, unused), networks, disk usage per category (`/system/df`), and container log file sizes (shown as "needs sudo" when unreadable).
 - Highlights unhealthy, restarting and non-zero-exited containers. Read-only. No socket: skipped with a warning.
 
@@ -368,7 +374,7 @@ Generates a systemd unit for an app (Node/Go/any command): working dir, env file
 - Keys in `~/.ssh`: type, bits, fingerprint, comment, permissions, and whether a private key has a passphrase (tested with `ssh-keygen -y -P "" -f <key>` exit status). Key material is never printed or stored.
 - Unsafe permissions on `~/.ssh` or a private key (readable by group/others, wrong owner) are problems: exit 3. Keys without a passphrase are warnings.
 - `authorized_keys` entries (type, fingerprint, comment, options such as `from=` and `command=`) and duplicates; hosts from `~/.ssh/config`.
-- Failed SSH logins in the last 24 hours (sshd journal or `/var/log/auth.log`), counted by source address and user. Needs root or `adm`; otherwise shown as blocked with a hint.
+- Failed SSH logins in the last 24 hours, counted by source address and user: the journal by syslog identifier (`journalctl -t sshd -t sshd-session`, not by unit: the unit is `ssh.service` on Debian 12 and Ubuntu 22.04 and socket-activated `ssh.socket` on 24.04; OpenSSH 9.8+ logs as `sshd-session`), else `/var/log/auth.log` (rsyslog is installed by default on Ubuntu, not on Debian 12). Lines counted: `Failed password|publickey for [invalid user] <user> from <addr>` and `Invalid user <user> from <addr>`. Needs root or `adm`/`systemd-journal`: without them journalctl still exits 0 (it only prints a hint), so tw checks first whether it runs as root or the process's own groups (`os.Getgroups`, not `/etc/group`, which changes only at the next login) include one of them, and shows the part as blocked with a hint.
 - Under `sudo`, uses `SUDO_USER`'s `~/.ssh`.
 
 ### 5.5 Background monitor (`tw monitor`) · v1.2
@@ -390,7 +396,10 @@ Notifiers: **Telegram bot**, **desktop** (`notify-send`), **webhook** (generic J
 Bookmark long commands with placeholders, e.g. `tw save deploy "ssh {host} 'cd app && git pull'"`, then `tw run deploy host=prod`.
 - Stored in `~/.config/toolwright/commands.toml` (0600, written atomically). Replacing an existing name goes through confirm and shows old and new. `--description`.
 - Placeholders `{name}` and `{name:default}`. A missing value is a usage error listing what is needed.
-- Values are inserted **shell-quoted** (single quotes, embedded quotes escaped), so a value can never add commands. The saved template itself runs with `sh -c`: it is the user's own command.
+- Values are **never parsed by the shell**. tw never builds a quoted string: each placeholder is replaced by a positional parameter (`"$1"`, `"$2"`…) and tw runs `sh -c <template> tw <value1> <value2>…`, so a value reaches the command as one literal argument. The saved template itself is the user's own command.
+- `tw save` refuses a template with a placeholder inside single quotes (there `$1` would stay literal): usage error. Inside double quotes it is fine (`"$1"` expands to the value without re-parsing).
+- The docs warn that a remote command given to `ssh` is parsed a second time by the remote shell, so values must not be placed in it unchecked.
+- A test runs a template with the value `'; touch /tmp/pwned; '` (in a temp dir) and proves nothing extra ran.
 - `tw run` prints the resolved command to stderr, then runs it with the terminal attached and exits with its exit status. `--dry-run` only prints it. `--json` captures stdout and stderr (1 MiB each, truncated beyond) into the envelope with `exit_code`.
 - `tw saved` lists; `tw saved rm <name>` goes through confirm.
 - Never exposed through MCP.
@@ -410,9 +419,14 @@ Bookmark long commands with placeholders, e.g. `tw save deploy "ssh {host} 'cd a
 Runs an MCP server over stdio so Claude Code and other agents can use Toolwright.
 - **Read-only:** exposes `sys`, `ports` (list and lookup), `disk` (scan only), `repos` (status), `env` (check only), `ssl`, `dns`, `http`, `net`, `docker`, `logs` (at most 200 lines, no follow), `cron`, `proc` (list), `service`, `updates`, `boot`, `ssh` (never key material), `snapshot` (list and diff), `audit` (view).
 - **Never exposed in v1.1:** anything that kills, deletes, writes or runs: `ports kill`, `proc kill`, `clean`, `disk` delete, `repos pull/prune`, `env hook install`, `config init/edit`, `dupes`, `snapshot` create/rm, `save`/`run`/`saved`, `share`. Also `history` (it can hold secrets).
-- Each tool's input mirrors the command's flags and its output is the command's JSON `data` (the same structs, no second code path).
-- Output limit per result (`[mcp] max_output`, default 32 KiB): lists are cut with `"truncated": true` and a hint to narrow the query.
-- Every tool call is appended to the audit log (caller `mcp`, tool, arguments, ok or error code).
+- Each tool has its own explicit input schema with the command's read-only options. Flags that write, run something or never end are left out (e.g. `repos --fetch`, which runs `git fetch` and writes refs; `logs --follow`).
+- Each result is the command's JSON envelope (`tool`, `version`, `ok`, `data`, `warnings`, `error`); `data` is the same struct the CLI prints (no second code path).
+- Output limit per result (`[mcp] max_output`, default 32 KiB): when a result is larger, the largest list in `data` is cut until it fits, and the envelope gets `"truncated": true` and a `hint` to narrow the query. These two fields exist only in MCP results.
+- `logs` through MCP accepts systemd units, and files whose `filepath.EvalSymlinks` result is under `/var/log` or a folder in `[mcp] logs_allow`; anything else is refused. Line count capped at 200.
+- Every result is redacted centrally in the MCP layer, for every tool: each string in `data` (via its generic JSON form, before the output limit is applied), each warning and the error message. Redaction uses the `tw env` secret patterns, plus patterns used only here and in the audit log (`password=`, `--password`, `Authorization:`, `Bearer`; the value is masked, the name kept), and strips URL userinfo, query string and fragment. Redaction is best-effort, and the docs say so.
+- `repos` and `env` run git, which reads the repo's own config. Over MCP, `repos.dirs` and `env.dir` must resolve (`filepath.EvalSymlinks`) to a path inside `[general] project_roots`, or the call is a `usage` error naming that setting. Every git call tw makes (CLI too) passes `-c core.fsmonitor=false`, so a repo cannot make tw run a program; `git status` still applies the repo's filters (`filter.*.clean`), exactly as when the user runs git.
+- Each call has a deadline (120 s); a tool that runs past it returns an `internal` error asking to narrow the query. A crashed tool returns `tool X crashed: <value>`; the stack trace goes only to the debug log.
+- Every tool call is appended to the audit log (caller `mcp`, tool, redacted arguments, ok or error code).
 - `--offline` hides the tools that use the network (`ssl`, `dns`, `http`, `net` public parts).
 - The MCP code is only initialized by `tw mcp`, so other commands' cold start is unchanged.
 - `tw mcp install claude` prints `claude mcp add toolwright -- tw mcp` and a JSON snippet for other clients. It never edits config files.
@@ -420,6 +434,8 @@ Runs an MCP server over stdio so Claude Code and other agents can use Toolwright
 
 **`tw audit`** · v1.1 (viewer)
 Append-only log (`~/.local/state/toolwright/audit.jsonl`, writer since v1.0) of every destructive action and every MCP tool call: time, caller (cli/mcp), tool, args, result. `tw audit [--since 1d] [--tool clean] [--caller mcp] [--limit 50]`. Damaged or partial lines are skipped and counted in a warning.
+- v1.1 adds the entry fields `args` and `error_code` (additive). Values in `args`, and the `target` and `error` strings, are redacted with the `tw env` secret patterns; URLs lose their userinfo, query string and fragment.
+- At 10 MiB the log is rotated to `audit.jsonl.1` by rename only (replacing an older `.1`), keeping mode 0600; entries are never rewritten. The viewer reads both files.
 
 ### 5.8 Meta commands · v1.0
 - `tw version`
@@ -470,6 +486,7 @@ min_size = "1M"
 
 [mcp]
 max_output = "32K"
+logs_allow = []                   # extra folders whose files the MCP logs tool may read (besides /var/log)
 # --- v1.2 ---
 
 [monitor]
@@ -511,8 +528,9 @@ Secrets are referenced by **env var name**, never stored directly.
    ```
    - `scripts/build-apt-repo.sh` rebuilds the whole repo (`dists/stable/main`, `pool/`) from the `.deb` assets of **every published release** (downloaded with `gh`), signs it (`InRelease`, `Release.gpg`) and puts it next to the website in `_site/`.
    - Every Pages deploy runs it, the release-triggered one and a manual `workflow_dispatch` alike. Each deploy replaces the whole site, so a deploy that skipped it would wipe the repo.
+   - Releases are created as drafts (`.goreleaser.yaml` `draft: true`), so their assets exist before the `published` event. The script still fails clearly if a release lacks `checksums.txt` or its amd64 or arm64 `.deb`, and verifies each `.deb` against `checksums.txt`.
    - The private key lives only in Actions secrets (`APT_GPG_PRIVATE_KEY`, `APT_GPG_PASSPHRASE`); the public key is served as `key.gpg`. Nothing private is committed.
-   - Tooling (`apt-ftparchive` or `reprepro`, run in a Debian container): chosen at the start of the APT phase, with approval.
+   - Tooling: `apt-ftparchive` (from `apt-utils`; stateless, which fits rebuilding the whole repo on every deploy).
    - CI test: build the repo from the snapshot `.deb`s, then `apt install toolwright` from it in fresh `debian:12` and `ubuntu:24.04` containers.
 3. **One-line installer** `scripts/install.sh`: detects arch, downloads the `.deb`, verifies the checksum, installs it. If `/usr/bin/tw` already exists and is not ours, it installs only `toolwright` and prints a notice.
 4. `go install github.com/shariffcc/toolwright/cmd/tw@latest` for Go users.
@@ -551,7 +569,7 @@ Done when:
 - [ ] Every new destructive path (`proc kill`, `repos prune`, `dupes`, new `clean` categories, `save` replace, `saved rm`, `snapshot rm`) goes through confirm, with a test proving `--dry-run` changes nothing
 - [ ] `tw mcp` exposes exactly the read-only tools of §5.7, enforces the output limit and audits every call, proven by a test that drives it as an MCP client
 - [ ] No breaking change to v1.0 JSON fields, error codes, exit codes, commands or flags
-- [ ] `tw sys` cold start still under 50 ms; binary size noted in the release notes
+- [ ] tw's cold start (`tw version`, package init) still under 50 ms; binary size noted in the release notes
 - [ ] APT repo live and tested by installing from it in fresh containers
 - [ ] CI green; tagged release `v1.1.0` published with `.deb` assets
 
