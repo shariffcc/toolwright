@@ -254,6 +254,15 @@ func TestDescribe(t *testing.T) {
 		"0 0 */2 * sun":     "0 0 */2 * sun",
 		"1,2,3 4,5,6 * * *": "1,2,3 4,5,6 * * *", // 9 times: too many to list
 		"@reboot":           "At boot",
+		"5-55/10 * * * *":   "Every 10 minutes from :05 to :55",
+		"30 7-23 * * *":     "At :30 past every hour from 07 to 23",
+		"30 7-23 * * 1-5":   "At :30 past every hour from 07 to 23, every weekday",
+		"0 8-20/4 * * *":    "Every day at 08:00, 12:00, 16:00 and 20:00",
+		"0 0-21/3 * * *":    "Every 3 hours from 00:00 to 21:00",
+		"*/15 9-17 * * *":   "Every 15 minutes from 09:00 to 17:45",
+		"* 9-17 * * *":      "Every minute from 09:00 to 17:59",
+		"0 9,10,11 * * *":   "Every day at 09:00, 10:00 and 11:00",
+		"1-3 4-6 * * *":     "1-3 4-6 * * *", // not every minute: as written
 		"@daily":            "Every day at 00:00",
 		"@weekly":           "Every Sunday at 00:00",
 		"@monthly":          "On day 1 of the month at 00:00",

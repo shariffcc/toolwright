@@ -43,15 +43,56 @@ func (s Schedule) describeFrequency() (string, bool) {
 		if n, ok := everyN(s.minute, minuteSpec); ok {
 			return fmt.Sprintf("Every %d minutes", n), true
 		}
+		// A "*/n" that does not divide the hour stays as written (everyN).
+		if from, to, step, ok := progression(s.minute.values()); ok && !s.minute.star && step > 1 && len(s.minute.values()) > 2 {
+			// "5-55/10": evenly spaced, but not from :00 to the end of the hour.
+			return fmt.Sprintf("Every %d minutes from :%02d to :%02d", step, from, to), true
+		}
 		if len(s.minute.values()) > 4 {
 			return "", false // e.g. */7: 9 irregular minutes
 		}
 		return "Every hour at " + joinWords(mapInts(s.minute.values(), func(m int) string { return fmt.Sprintf(":%02d", m) })), true
 	}
-	if n, ok := everyN(s.hour, hourSpec); ok && len(s.minute.values()) == 1 {
-		return fmt.Sprintf("Every %d hours at :%02d", n, s.minute.values()[0]), true
+	minutes, hours := s.minute.values(), s.hour.values()
+	if n, ok := everyN(s.hour, hourSpec); ok && len(minutes) == 1 {
+		return fmt.Sprintf("Every %d hours at :%02d", n, minutes[0]), true
+	}
+	hFrom, hTo, hStep, hOK := progression(hours)
+	if !hOK || len(hours)*len(minutes) <= 6 {
+		return "", false // not a range, or few times: describeTimes lists them
+	}
+	if len(minutes) == 1 {
+		if hStep == 1 { // "30 7-23"
+			return fmt.Sprintf("At :%02d past every hour from %02d to %02d", minutes[0], hFrom, hTo), true
+		}
+		return fmt.Sprintf("Every %d hours from %02d:%02d to %02d:%02d", hStep, hFrom, minutes[0], hTo, minutes[0]), true
+	}
+	// Several times an hour within an hour range: "*/15 9-17".
+	// Only when the spacing also holds across the hour ("*/15": :45 to the
+	// next :00 is 15 minutes); "1,2,3" is not "every minute".
+	if mFrom, mTo, mStep, ok := progression(minutes); ok && hStep == 1 && len(minutes) > 2 && 60-mTo+mFrom == mStep {
+		freq := "Every minute"
+		if mStep > 1 {
+			freq = fmt.Sprintf("Every %d minutes", mStep)
+		}
+		return fmt.Sprintf("%s from %02d:%02d to %02d:%02d", freq, hFrom, mFrom, hTo, mTo), true
 	}
 	return "", false
+}
+
+// progression reports whether vals (ascending) are evenly spaced, with the
+// first, last and spacing. A single value is not a progression.
+func progression(vals []int) (from, to, step int, ok bool) {
+	if len(vals) < 2 {
+		return 0, 0, 0, false
+	}
+	step = vals[1] - vals[0]
+	for i := 2; i < len(vals); i++ {
+		if vals[i]-vals[i-1] != step {
+			return 0, 0, 0, false
+		}
+	}
+	return vals[0], vals[len(vals)-1], step, true
 }
 
 // describeTimes lists the times of day, e.g. "06:25 and 18:25".
