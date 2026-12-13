@@ -165,3 +165,43 @@ func TestCheckRealNotARepo(t *testing.T) {
 	assert.Len(t, findingsFor(r, KindNotGitRepo, ""), 1)
 	assert.False(t, r.Failed())
 }
+
+// In the pre-commit hook only leaks block: the secret, the tracked .env and
+// the staged .env.production. The missing ignore rule for .env.local is a
+// warning.
+func TestForHookBlocksOnlyLeaks(t *testing.T) {
+	dir := leakyRepo(t)
+	r, err := Check(context.Background(), realDeps(), dir)
+	require.NoError(t, err)
+
+	h := r.ForHook()
+	assert.Equal(t, 3, h.Problems)
+	for _, f := range h.Findings {
+		if f.Severity == SeverityProblem {
+			assert.Contains(t, []Kind{KindSecret, KindTracked, KindStagedEnv}, f.Kind, f.Message)
+		}
+	}
+	require.Len(t, findingsFor(h, KindNotIgnored, ".env.local"), 1)
+	assert.Equal(t, SeverityWarning, findingsFor(h, KindNotIgnored, ".env.local")[0].Severity)
+	assert.Equal(t, SeverityProblem, findingsFor(r, KindNotIgnored, ".env.local")[0].Severity, "ForHook does not change the original")
+}
+
+// .env/.env.example drift never blocks a commit.
+func TestForHookDriftIsAWarning(t *testing.T) {
+	dir := newRepo(t)
+	writeFiles(t, dir, map[string]string{
+		".gitignore":   ".env\n",
+		".env.example": "A=\nB=\nC=\n",
+		".env":         "A=1\nB=\nA=2\n", // C missing, B empty, A duplicated
+	})
+	r, err := Check(context.Background(), realDeps(), dir)
+	require.NoError(t, err)
+	require.True(t, r.Failed(), "plain tw env still fails on drift (CI contract)")
+
+	h := r.ForHook()
+	assert.False(t, h.Failed())
+	assert.Len(t, findingsFor(h, KindMissingKey, ".env"), 1)
+	for _, f := range h.Findings {
+		assert.NotEqual(t, SeverityProblem, f.Severity, f.Message)
+	}
+}

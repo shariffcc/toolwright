@@ -29,14 +29,29 @@
 
 Anything that deletes or stops something shows you a plan first and asks before it acts. `--dry-run` shows the plan and changes nothing.
 
-> **Status:** v0.1 is feature-complete and being tested. The first release is coming soon.
-
 ## Install
 
-`.deb` packages (amd64 and arm64) will come with the first release. Until then:
+On Debian 12+ or Ubuntu 22.04+ (amd64 or arm64), the install script downloads the `.deb` for your machine from the latest release, checks it against the release's `checksums.txt`, and installs it with apt:
 
 ```sh
-go install github.com/shariffcc/toolwright/cmd/tw@latest    # needs Go 1.27+
+curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/install.sh | sh
+```
+
+If `/usr/bin/tw` already belongs to another program, the script leaves it alone, installs only `/usr/local/bin/toolwright`, and tells you so.
+
+Or install the `.deb` yourself from the [releases page](https://github.com/shariffcc/toolwright/releases):
+
+```sh
+curl -fsSLO https://github.com/shariffcc/toolwright/releases/download/v1.0.0/toolwright_1.0.0_$(dpkg --print-architecture).deb
+sudo apt install ./toolwright_1.0.0_*.deb
+```
+
+The package installs `/usr/bin/tw`, a `/usr/bin/toolwright` symlink, man pages and shell completions. Remove it with `sudo apt remove toolwright`.
+
+With Go installed, you can also use:
+
+```sh
+go install github.com/shariffcc/toolwright/cmd/tw@latest
 ```
 
 or build from source:
@@ -77,12 +92,12 @@ tcp    0.0.0.0    8080  -    ?         root      web
 ```console
 $ tw clean --dry-run
 Plan: clean up journal, docker, caches
-#  ACTION                                                 TARGET                       SIZE       STATUS
-1  Delete journal logs older than 7d                      journalctl --vacuum-time=7d  8.0 MiB    needs sudo
-2  Remove 25 dangling (untagged, unused) docker image(s)  docker image prune           1.6 GiB    ready
-3  Remove unused docker build cache                       docker builder prune         3.3 GiB    ready
-4  Delete the Go build cache (~/.cache/go-build)          /home/you/.cache/go-build    651.8 MiB  ready
-Estimated space freed: 5.5 GiB
+#  ACTION                                           TARGET                       SIZE       STATUS
+1  Delete journal logs older than 7d                journalctl --vacuum-time=7d  8.0 MiB    needs sudo
+2  Remove stopped docker container old-db (exited)  4f9a0c1b2d3e                 12.0 KiB   ready
+3  Remove dangling (untagged, unused) docker image  a1b2c3d4e5f6                 1.1 GiB    ready
+4  Delete the Go build cache (~/.cache/go-build)    /home/you/.cache/go-build    651.8 MiB  ready
+Estimated space freed: 1.7 GiB
 · dry run: nothing was changed
 ```
 
@@ -163,9 +178,9 @@ With `--json`, every command prints the same shape, so scripts and AI agents can
 ```json
 {
   "tool": "version",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "ok": true,
-  "data": { "version": "0.1.0", "go_version": "go1.27.5", "platform": "linux/amd64" },
+  "data": { "version": "1.0.0", "go_version": "go1.27.5", "platform": "linux/amd64" },
   "warnings": [],
   "error": null
 }
@@ -192,7 +207,7 @@ On failure, `ok` is `false` and `error` holds a stable `code` and a `message`.
 - **Works from any shell** (bash, zsh, fish, sh): `tw` is a single program, not a shell plugin.
 - **No config needed.** `tw config init` writes a commented file to `~/.config/toolwright/config.toml` if you want to change defaults.
 - **Plays well with pipes.** Output turns plain when it isn't going to a terminal, and `NO_COLOR` is respected.
-- If another program already uses the name `tw`, the `.deb` also installs it as `toolwright`.
+- **Also called `toolwright`.** Every install method gives you the `toolwright` name too; if another program already uses `tw`, the install script installs only `toolwright`.
 
 ## Contributing
 

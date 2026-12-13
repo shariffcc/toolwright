@@ -91,14 +91,25 @@ type aptLists struct {
 	kernels  []string
 }
 
-// isKernelPackage reports whether an apt package belongs to a kernel
-// version: linux-image-*, linux-headers-*, linux-modules-*, but also
+// kernelVersion matches a three-part kernel version inside a package name:
+// "6.8.0-40" (Ubuntu), "6.1.0-18" (Debian 12), "6.10.11+bpo" (backports),
+// "6.12.38+deb13" (Debian 13). Metapackages carry at most a two-part
+// release ("linux-generic-hwe-24.04") or none ("linux-image-amd64"), so
+// they never match.
+var kernelVersion = regexp.MustCompile(`(^|-)[0-9]+\.[0-9]+\.[0-9]+([-+]|$)`)
+
+// isKernelPackage reports whether an apt package belongs to one installed
+// kernel version: linux-image-*, linux-headers-*, linux-modules-*, but also
 // linux-hwe-6.5-headers-*, linux-objects-nvidia-*, linux-tools-6.8.0-40...
-// Anything named "linux-" with a version number in it counts, so --skip
-// kernels can't remove kernel pieces by calling them "packages". Unversioned
-// ones (linux-firmware, linux-libc-dev) are ordinary packages.
+// Any "linux-" package with a kernel version in its name counts, so
+// --skip kernels can't remove kernel pieces by calling them "packages".
+//
+// Metapackages (linux-generic, linux-generic-hwe-24.04,
+// linux-image-amd64...) are never kernels: they pull in future kernels, so
+// selecting them as "old kernels" would stop kernel updates. Like
+// linux-firmware and linux-libc-dev, they are ordinary packages.
 func isKernelPackage(name string) bool {
-	return strings.HasPrefix(name, "linux-") && strings.ContainsAny(name, "0123456789")
+	return strings.HasPrefix(name, "linux-") && kernelVersion.MatchString(name)
 }
 
 // readAptLists runs apt's simulation (read-only, works without root).

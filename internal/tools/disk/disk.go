@@ -261,7 +261,7 @@ func resolveRoot(path, home string) (string, error) {
 func systemUsage(ctx context.Context, d Deps) ([]SystemEntry, error) {
 	res, err := clean.Build(ctx, clean.Deps{
 		FS: d.FS, Runner: d.Runner, Docker: d.Docker, Identity: d.Identity, Now: d.Now,
-	}, clean.Options{Only: systemCategories, DockerVolumes: true})
+	}, clean.Options{Only: systemCategories})
 	if err != nil {
 		return nil, err
 	}

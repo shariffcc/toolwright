@@ -144,10 +144,10 @@ tcp    0.0.0.0    8080  -    ?         root      <span class="o">web</span></pre
 <pre>Plan: clean up journal, docker, caches
 <span class="m">#  ACTION                                     SIZE       STATUS</span>
 1  Delete journal logs older than 7d          8.0 MiB    <span class="warn">needs sudo</span>
-2  Remove 25 dangling docker image(s)         1.6 GiB    <span class="ok">ready</span>
-3  Remove unused docker build cache           3.3 GiB    <span class="ok">ready</span>
+2  Remove stopped docker container old-db     12.0 KiB   <span class="ok">ready</span>
+3  Remove dangling docker image a1b2c3d4e5f6  1.1 GiB    <span class="ok">ready</span>
 4  Delete the Go build cache                  651.8 MiB  <span class="ok">ready</span>
-Estimated space freed: <span class="o">5.5 GiB</span>
+Estimated space freed: <span class="o">1.7 GiB</span>
 <span class="m">· dry run: nothing was changed</span></pre>
     </div>
 
@@ -187,18 +187,22 @@ old.example.com  <span class="warn">expiring</span>  5     2027-02-22  Example C
       <div class="cmd"><span class="ps">~ $</span> <span class="c">tw version --json</span></div>
 <pre>{
   <span class="o">"tool"</span>: "version",
-  <span class="o">"version"</span>: "0.1.0",
+  <span class="o">"version"</span>: "1.0.0",
   <span class="o">"ok"</span>: <span class="ok">true</span>,
-  <span class="o">"data"</span>: { "version": "0.1.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
+  <span class="o">"data"</span>: { "version": "1.0.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
   <span class="o">"warnings"</span>: [],
   <span class="o">"error"</span>: null
 }</pre>
     </div>
 
-    <h2 class="h" id="install"># Install (Debian 12, Ubuntu 24.04; needs Go 1.27+ until the first release)</h2>
+    <h2 class="h" id="install"># Install (Debian 12+, Ubuntu 22.04+; amd64, arm64)</h2>
     <div class="block">
-      <div class="cmd copyline"><span><span class="ps">~ $</span> <span class="c" id="install-cmd">go install github.com/shariffcc/toolwright/cmd/tw@latest</span></span><button class="copy" type="button" data-copy="install-cmd">copy</button></div>
-      <p class="m" style="margin-top:6px">.deb packages come with the first release. Works from any shell: bash, zsh or fish.
+      <div class="cmd copyline"><span><span class="ps">~ $</span> <span class="c" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/install.sh | sh</span></span><button class="copy" type="button" data-copy="install-cmd">copy</button></div>
+      <p class="m" style="margin-top:6px">Downloads the .deb for your machine from the latest release, verifies its checksum and installs it with apt.
+      If another program already owns /usr/bin/tw, only <span class="c">toolwright</span> is installed. Or grab the .deb from the
+      <a href="https://github.com/shariffcc/toolwright/releases">releases page</a>.</p>
+      <div class="cmd copyline" style="margin-top:10px"><span><span class="ps">~ $</span> <span class="c" id="go-cmd">go install github.com/shariffcc/toolwright/cmd/tw@latest</span></span><button class="copy" type="button" data-copy="go-cmd">copy</button></div>
+      <p class="m" style="margin-top:6px">With Go installed, this works too. Works from any shell: bash, zsh or fish.
       More in the <a href="https://github.com/shariffcc/toolwright#readme">README</a> · <a href="https://github.com/shariffcc/toolwright">GitHub</a> · <a href="https://github.com/shariffcc/toolwright/blob/main/CONTRIBUTING.md">Contributing</a></p>
     </div>
 

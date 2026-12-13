@@ -5,8 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // Cmd describes an external command to run.
@@ -15,6 +18,13 @@ type Cmd struct {
 	Args []string // arguments (never passed through a shell)
 	Dir  string   // working directory; "" = current
 	Env  []string // extra "KEY=value" entries added to the environment
+	// Detach runs the command in a new session (setsid), so it has no
+	// controlling terminal, with stdin from /dev/null: nothing it starts
+	// (ssh asking for a passphrase or to trust a host key) can read from the
+	// user's terminal and wait forever. When ctx ends, the whole process
+	// group is killed, not only the command, and Output returns soon after
+	// even if a leftover child still holds its stdout.
+	Detach bool
 }
 
 func (c Cmd) String() string {
@@ -50,6 +60,10 @@ func (e *CmdError) Error() string {
 
 func (e *CmdError) Unwrap() error { return e.Err }
 
+// detachWaitDelay bounds how long Output waits for a detached command's
+// output pipes to close after it exited or was killed.
+const detachWaitDelay = 2 * time.Second
+
 // ExecRunner runs real processes with os/exec.
 type ExecRunner struct{}
 
@@ -63,6 +77,19 @@ func (ExecRunner) Output(ctx context.Context, c Cmd) ([]byte, error) {
 	cmd.Dir = c.Dir
 	if len(c.Env) > 0 {
 		cmd.Env = append(cmd.Environ(), c.Env...)
+	}
+	if c.Detach {
+		devNull, err := os.Open(os.DevNull)
+		if err != nil {
+			return nil, err
+		}
+		defer devNull.Close()
+		cmd.Stdin = devNull
+		// Setsid also makes the command a process group leader, so -pid
+		// names its group: git and the ssh it started.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+		cmd.WaitDelay = detachWaitDelay
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

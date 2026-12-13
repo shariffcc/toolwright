@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"charm.land/huh/v2"
 
@@ -62,6 +64,19 @@ func (a *app) interactive() bool {
 	return !a.flags.JSON && isTerminal(a.stdin)
 }
 
+// fullDockerID matches a full docker container or image ID.
+var fullDockerID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{64}$`)
+
+// displayTarget shortens a full docker ID to the 12 characters docker
+// shows, so the table stays readable. JSON and the audit log keep the full
+// ID.
+func displayTarget(t string) string {
+	if fullDockerID.MatchString(t) {
+		return strings.TrimPrefix(t, "sha256:")[:12]
+	}
+	return t
+}
+
 func renderPlan(r *output.Renderer, p confirm.Plan) {
 	title := "Plan"
 	if p.Summary != "" {
@@ -79,7 +94,7 @@ func renderPlan(r *output.Renderer, p confirm.Plan) {
 		if act.Blocked != "" {
 			note = r.Status(output.LevelWarn, act.Blocked)
 		}
-		rows = append(rows, []string{strconv.Itoa(i + 1), act.Description, act.Target, size, note})
+		rows = append(rows, []string{strconv.Itoa(i + 1), act.Description, displayTarget(act.Target), size, note})
 	}
 	r.Table(output.Table{Headers: []string{"#", "Action", "Target", "Size", "Status"}, Rows: rows})
 	if total := p.TotalBytes(); total > 0 {

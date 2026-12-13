@@ -26,8 +26,8 @@ func newCleanCmd(a *app) *cobra.Command {
 			"  kernels    old kernels (apt's autoremove decides; tw never picks)\n" +
 			"  journal    journald logs older than [clean] journal_keep (7d)\n" +
 			"  snaps      disabled old snap revisions\n" +
-			"  docker     stopped containers, dangling images, build cache\n" +
-			"             (unused volumes only with [clean] docker_volumes = true)\n" +
+			"  docker     stopped containers and dangling images, each by ID\n" +
+			"             (build cache and volumes are reported, never removed)\n" +
 			"  node_modules  untouched for [clean] node_modules_older_than (30d)\n" +
 			"             under [general] project_roots\n" +
 			"  caches     npm, pnpm, yarn, go build and pip caches\n" +
@@ -44,7 +44,6 @@ func newCleanCmd(a *app) *cobra.Command {
 				Skip:                 skip,
 				NodeModulesOlderThan: cfg.NodeModulesAge(),
 				JournalKeep:          cfg.JournalKeepDuration(),
-				DockerVolumes:        cfg.Clean.DockerVolumes,
 				ProjectRoots:         a.existingDefaultRoots(cfg.General.ProjectRoots),
 			}
 			if olderThan != "" {

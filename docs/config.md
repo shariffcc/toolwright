@@ -31,7 +31,6 @@ color = "auto"                   # auto | always | never
 [clean]
 node_modules_older_than = "30d"
 journal_keep = "7d"
-docker_volumes = false           # true: tw clean also prunes unused volumes
 
 [ssl]
 domains = ["example.com"]        # used by tw ssl when no domains are given

@@ -10,6 +10,7 @@ import (
 
 	"github.com/shariffcc/toolwright/internal/apperr"
 	"github.com/shariffcc/toolwright/internal/confirm"
+	"github.com/shariffcc/toolwright/internal/dockerx"
 	"github.com/shariffcc/toolwright/internal/fsize"
 	"github.com/shariffcc/toolwright/internal/platform"
 	"github.com/shariffcc/toolwright/internal/units"
@@ -36,6 +37,9 @@ func Executor(d Deps, o Options) confirm.Executor {
 		snapOnce sync.Once
 		snaps    []snapRev
 		snapsErr error
+		dfOnce   sync.Once
+		df       dockerx.DiskUsage
+		dfErr    error
 	)
 
 	return func(ctx context.Context, a confirm.Action) error {
@@ -86,7 +90,14 @@ func Executor(d Deps, o Options) confirm.Executor {
 			return changed(id) // no longer a disabled revision
 
 		case strings.HasPrefix(id, "clean.docker."):
-			return pruneDocker(ctx, d, o, a)
+			if d.Docker == nil {
+				return errors.New("docker is not available")
+			}
+			dfOnce.Do(func() { df, dfErr = d.Docker.DiskUsage(ctx) })
+			if dfErr != nil {
+				return dfErr
+			}
+			return removeDocker(ctx, d.Docker, df, a)
 
 		case strings.HasPrefix(id, nodeModulesIDPrefix):
 			return deleteNodeModules(d, o, a)
@@ -115,39 +126,24 @@ func runSystem(ctx context.Context, d Deps, a confirm.Action, cmd platform.Cmd) 
 	return err
 }
 
-// pruneDocker calls the docker API for one docker action.
-func pruneDocker(ctx context.Context, d Deps, o Options, a confirm.Action) error {
-	if d.Docker == nil {
-		return errors.New("docker is not available")
-	}
-	// The action must be exactly what Build produces for this ID: plans are
-	// JSON and may come back from outside.
-	want := map[string]string{
-		idDockerContainers: "docker container prune",
-		idDockerImages:     "docker image prune",
-		idDockerBuildCache: "docker builder prune",
-		idDockerVolumes:    "docker volume prune",
-	}
-	if t, ok := want[a.ID]; !ok || a.Kind != confirm.KindExec || a.Target != t {
-		return fmt.Errorf("%s: not a docker prune action", a.ID)
-	}
-	var err error
-	switch a.ID {
-	case idDockerContainers:
-		_, err = d.Docker.PruneContainers(ctx)
-	case idDockerImages:
-		_, err = d.Docker.PruneImages(ctx, true) // dangling only, never all unused
-	case idDockerBuildCache:
-		_, err = d.Docker.PruneBuildCache(ctx)
-	case idDockerVolumes:
-		if !o.DockerVolumes {
-			return errors.New("pruning docker volumes is opt-in (clean.docker_volumes = true)")
+// removeDocker removes the one container or image the action names, after
+// checking against fresh disk usage that it would still be planned: a
+// container that was started or an image that was tagged since the preview
+// is kept. Removal never forces, so the daemon also refuses a container
+// that starts in between.
+func removeDocker(ctx context.Context, dk Docker, df dockerx.DiskUsage, a confirm.Action) error {
+	if a.Kind == confirm.KindDelete {
+		for _, want := range dockerActions(df) {
+			if want.ID != a.ID || want.Target != a.Target {
+				continue
+			}
+			if strings.HasPrefix(a.ID, dockerContainerPrefix) {
+				return dk.RemoveContainer(ctx, a.Target)
+			}
+			return dk.RemoveImage(ctx, a.Target)
 		}
-		_, err = d.Docker.PruneVolumes(ctx)
-	default:
-		return fmt.Errorf("unknown clean action %q", a.ID)
 	}
-	return err
+	return changed(a.ID)
 }
 
 // deleteNodeModules removes a node_modules dir after re-checking that it is

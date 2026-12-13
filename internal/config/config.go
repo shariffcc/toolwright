@@ -36,7 +36,6 @@ type General struct {
 type Clean struct {
 	NodeModulesOlderThan string `toml:"node_modules_older_than" json:"node_modules_older_than"`
 	JournalKeep          string `toml:"journal_keep" json:"journal_keep"`
-	DockerVolumes        bool   `toml:"docker_volumes" json:"docker_volumes"`
 }
 
 // SSL configures `tw ssl`.
@@ -55,7 +54,6 @@ func Default() Config {
 		Clean: Clean{
 			NodeModulesOlderThan: "30d",
 			JournalKeep:          "7d",
-			DockerVolumes:        false,
 		},
 		SSL: SSL{
 			Domains:  []string{},

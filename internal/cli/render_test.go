@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/testutil"
 	"github.com/shariffcc/toolwright/internal/tools/sys"
@@ -27,4 +29,12 @@ func TestRenderSysGolden(t *testing.T) {
 		Battery:     &sys.Battery{Name: "BAT0", Percent: 81, Status: "Discharging"},
 	})
 	testutil.Golden(t, "sys_plain", buf.Bytes())
+}
+
+func TestDisplayTargetShortensDockerIDs(t *testing.T) {
+	full := "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00"
+	assert.Equal(t, "c0ffee00c0ff", displayTarget(full))
+	assert.Equal(t, "c0ffee00c0ff", displayTarget("sha256:"+full))
+	assert.Equal(t, "/home/you/.npm/_cacache", displayTarget("/home/you/.npm/_cacache"))
+	assert.Equal(t, "apt-get clean", displayTarget("apt-get clean"))
 }

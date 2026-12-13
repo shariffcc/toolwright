@@ -71,6 +71,13 @@ func (f *FakeRunner) Calls() []string {
 	return out
 }
 
+// Cmds returns the commands run so far, with their options (Env, Detach).
+func (f *FakeRunner) Cmds() []platform.Cmd {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]platform.Cmd(nil), f.calls...)
+}
+
 // RecordingFS wraps another FS and records every mutating call. Dry-run tests
 // assert that Mutations() is empty: proof that nothing was changed.
 type RecordingFS struct {
@@ -92,6 +99,12 @@ func (r *RecordingFS) record(op, name string) {
 func (r *RecordingFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	r.record("write", name)
 	return r.FS.WriteFile(name, data, perm)
+}
+
+// CreateExclusive records, then delegates.
+func (r *RecordingFS) CreateExclusive(name string, data []byte, perm fs.FileMode) error {
+	r.record("create", name)
+	return r.FS.CreateExclusive(name, data, perm)
 }
 
 // MkdirAll records, then delegates.

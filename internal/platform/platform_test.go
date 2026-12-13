@@ -3,10 +3,13 @@ package platform_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,6 +27,30 @@ func TestOSFSRoot(t *testing.T) {
 	b, err := fsys.ReadFile("/proc/loadavg")
 	require.NoError(t, err)
 	assert.Equal(t, "0.5 0.4 0.3", string(b))
+}
+
+// CreateExclusive never replaces anything: not a file, not a symlink (even
+// a dangling one, which would otherwise be written through).
+func TestCreateExclusive(t *testing.T) {
+	dir := t.TempDir()
+	fsys := platform.OSFS{}
+
+	p := filepath.Join(dir, "new")
+	require.NoError(t, fsys.CreateExclusive(p, []byte("hello"), 0o600))
+	data, err := os.ReadFile(p)
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(data))
+
+	err = fsys.CreateExclusive(p, []byte("again"), 0o600)
+	require.ErrorIs(t, err, fs.ErrExist)
+	data, _ = os.ReadFile(p)
+	assert.Equal(t, "hello", string(data), "existing file untouched")
+
+	link := filepath.Join(dir, "link")
+	target := filepath.Join(dir, "target")
+	require.NoError(t, os.Symlink(target, link))
+	require.ErrorIs(t, fsys.CreateExclusive(link, []byte("x"), 0o600), fs.ErrExist)
+	assert.NoFileExists(t, target, "nothing written through the symlink")
 }
 
 func TestRecordingFSRecordsMutations(t *testing.T) {
@@ -48,6 +75,34 @@ func TestExecRunner(t *testing.T) {
 	require.ErrorAs(t, err, &ce)
 	assert.Equal(t, 3, ce.ExitCode)
 	assert.Equal(t, "sh: nope", ce.Error())
+}
+
+// A detached command has its own session (no controlling terminal) and
+// reads stdin from /dev/null.
+func TestExecRunnerDetach(t *testing.T) {
+	// Field 6 of /proc/<pid>/stat is the session ID.
+	script := `read -r _ _ _ _ _ sid _ < /proc/$$/stat; echo "$$ $sid"; readlink /proc/$$/fd/0`
+	out, err := platform.ExecRunner{}.Output(context.Background(),
+		platform.Cmd{Name: "sh", Args: []string{"-c", script}, Detach: true})
+	require.NoError(t, err)
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	require.Len(t, lines, 2, string(out))
+	ids := strings.Fields(lines[0])
+	require.Len(t, ids, 2)
+	assert.Equal(t, ids[0], ids[1], "session leader: setsid ran")
+	assert.Equal(t, os.DevNull, lines[1])
+}
+
+// When the deadline hits, the whole process group dies, and Output returns
+// even though a background child held stdout open (as ssh does under git).
+func TestExecRunnerDetachKillsProcessGroup(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := platform.ExecRunner{}.Output(ctx,
+		platform.Cmd{Name: "sh", Args: []string{"-c", "sleep 30 & sleep 30"}, Detach: true})
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Less(t, time.Since(start), 5*time.Second)
 }
 
 func TestExecRunnerHonoursCancel(t *testing.T) {

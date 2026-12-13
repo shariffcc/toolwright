@@ -27,10 +27,12 @@ ran `sudo`).
     `target` next to a `Cargo.toml`, `pom.xml` or `build.sbt` (a plain folder
     called `dist` or `target` is left alone)
   - `~/.cache`, `~/.npm`, `~/.pnpm-store`, `~/.yarn`, `~/.cache/go-build`
-- **System:** docker (images, containers, volumes, build cache), journal logs,
-  apt cache and old snap revisions, each with the `tw clean --only <category>`
-  command that cleans it. `tw disk` never deletes these: each thing has exactly
-  one delete path.
+- **System:** docker, journal logs, apt cache and old snap revisions, each
+  with the `tw clean --only <category>` command that cleans it. The docker
+  size is what `tw clean` would free (stopped containers and dangling
+  images); the detail line also shows build cache and unused volumes, which
+  tw reports but never removes. `tw disk` never deletes these: each thing has
+  exactly one delete path.
 
 ## Scan rules
 

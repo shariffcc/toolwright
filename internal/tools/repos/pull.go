@@ -84,7 +84,7 @@ func PullExecutor(run platform.Runner) confirm.Executor {
 		// rewriting anything when local and remote have diverged.
 		// --no-rebase stops a user's pull.rebase=true from turning this into
 		// a rebase of local commits (older git let that config win).
-		if _, err := run.Output(ctx, git(a.Target, "pull", "--ff-only", "--no-rebase", "--quiet")); err != nil {
+		if _, err := run.Output(ctx, netGit(a.Target, "pull", "--ff-only", "--no-rebase", "--quiet")); err != nil {
 			return fmt.Errorf("git pull failed: %w", gitErr(err))
 		}
 		return nil

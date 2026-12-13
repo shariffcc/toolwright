@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -220,4 +221,25 @@ func TestPullExecutorRefusesIfNowDirty(t *testing.T) {
 	for _, c := range fake.Calls() {
 		assert.NotContains(t, c, "pull")
 	}
+}
+
+// git pull reaches the network: it runs detached from the terminal with
+// askpass disabled, so ssh can't stop to ask anything.
+func TestPullRunsDetached(t *testing.T) {
+	fake := &platformtest.FakeRunner{Responses: fakeClean("/p/repo", "")}
+	act := PlanPull([]Repo{Inspect(context.Background(), fake, "/p/repo")}).Actions[0]
+	_ = PullExecutor(fake)(context.Background(), act)
+
+	var pulled bool
+	for _, c := range fake.Cmds() {
+		if slices.Contains(c.Args, "pull") {
+			pulled = true
+			assert.True(t, c.Detach)
+			assert.Contains(t, c.Env, "GIT_ASKPASS=")
+			assert.Contains(t, c.Env, "GIT_TERMINAL_PROMPT=0")
+		} else {
+			assert.False(t, c.Detach, "local git commands need no detaching: %s", c)
+		}
+	}
+	assert.True(t, pulled)
 }

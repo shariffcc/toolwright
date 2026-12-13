@@ -61,25 +61,35 @@ $ tw env
 tw: 2 problem(s) found
 ```
 
-With `--quiet`, only problems are printed and a clean check prints nothing.
+With `--quiet`, only problems and warnings are printed, and a clean check
+prints nothing.
+
+With `--hook` (what the pre-commit hook runs), only leaks fail the check: a
+secret in a staged file, or an env file that is tracked or staged. Everything
+else, such as keys missing from `.env` or a `.env.local` that is not
+git-ignored, becomes a `warning`: it is printed, but the exit code stays 0.
 
 ## tw env hook install
 
 Adds a git pre-commit hook (at `.git/hooks/pre-commit`, or under
-`core.hooksPath`) that runs `tw env --quiet` on the repository top, so a commit
-that would leak a `.env` file or a secret is stopped. If `tw` is not on
-`PATH` (for example in a GUI git client), the hook skips the check instead of
-blocking the commit.
+`core.hooksPath`) that runs `tw env --hook --quiet` on the repository top, so a
+commit that would leak a `.env` file or a secret is stopped. Drift between
+`.env` and `.env.example` is shown as a warning and never blocks a commit.
+The hook runs `toolwright` if it is installed, otherwise `tw`; if neither is
+on `PATH` (for example in a GUI git client), it skips the check instead of
+blocking the commit. The hook file is created exclusively (`O_EXCL`), so a
+hook that appears while you confirm is never overwritten.
 
 It goes through the confirm flow, and it **never overwrites an existing
 hook**: if one exists, the plan shows the action as blocked and you can add
-`tw env --quiet` to your hook yourself. To skip the hook once, use
+`tw env --hook --quiet` to your hook yourself. To skip the hook once, use
 `git commit --no-verify`.
 
 ## JSON
 
 `data` has dir, template, `files[]` (name, role `template` | `env`, keys),
-`findings[]` (kind, severity `problem` | `info`, file, line, key, message, fix)
+`findings[]` (kind, severity `problem` | `warning` | `info`, file, line, key,
+message, fix; `warning` only with `--hook`)
 and problems.
 
 ## Exit codes

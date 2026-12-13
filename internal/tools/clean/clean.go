@@ -57,10 +57,8 @@ const needsSudo = "needs sudo"
 // implements it; tests use a fake daemon.
 type Docker interface {
 	DiskUsage(ctx context.Context) (dockerx.DiskUsage, error)
-	PruneContainers(ctx context.Context) (int64, error)
-	PruneImages(ctx context.Context, danglingOnly bool) (int64, error)
-	PruneBuildCache(ctx context.Context) (int64, error)
-	PruneVolumes(ctx context.Context) (int64, error)
+	RemoveContainer(ctx context.Context, id string) error
+	RemoveImage(ctx context.Context, id string) error
 }
 
 // Deps are what clean inspects and changes.
@@ -103,8 +101,6 @@ type Options struct {
 	// JournalKeep: journal entries newer than this are kept.
 	// 0 = DefaultJournalKeep.
 	JournalKeep time.Duration
-	// DockerVolumes opts in to pruning unused docker volumes.
-	DockerVolumes bool
 	// ProjectRoots are searched for node_modules ("~/" is expanded).
 	ProjectRoots []string
 }

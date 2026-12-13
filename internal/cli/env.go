@@ -12,14 +12,18 @@ import (
 )
 
 func newEnvCmd(a *app) *cobra.Command {
+	var hookMode bool
 	cmd := &cobra.Command{
 		Use:   "env [dir]",
 		Short: "Check .env files against .env.example and look for leaked secrets",
 		Long: "Compare .env (and .env.* variants) with .env.example: missing keys, extra\n" +
 			"keys, empty values. Warn when .env files are not git-ignored or are\n" +
 			"tracked, and scan staged files for secrets (AWS keys, private keys,\n" +
-			"tokens). Exit code 3 on problems, so it works in CI and git hooks.",
-		Example: "  tw env\n  tw env ./api --json\n  tw env hook install",
+			"tokens). Exit code 3 on problems, so it works in CI.\n\n" +
+			"With --hook (as the pre-commit hook runs it), only a secret in a staged\n" +
+			"file or a tracked or staged env file fails the check; other problems,\n" +
+			"such as keys missing from .env, are shown as warnings.",
+		Example: "  tw env\n  tw env ./api --json\n  tw env --hook\n  tw env hook install",
 		Args:    usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -29,6 +33,9 @@ func newEnvCmd(a *app) *cobra.Command {
 			rep, err := env.Check(cmd.Context(), env.Deps{FS: a.fs, Runner: a.runner}, dir)
 			if err != nil {
 				return err
+			}
+			if hookMode {
+				rep = rep.ForHook()
 			}
 			var checkErr error
 			if rep.Failed() {
@@ -41,6 +48,7 @@ func newEnvCmd(a *app) *cobra.Command {
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&hookMode, "hook", false, "pre-commit mode: fail only on secrets or tracked env files")
 	hook := &cobra.Command{
 		Use:   "hook",
 		Short: "Manage the git pre-commit hook that runs tw env",
@@ -50,7 +58,9 @@ func newEnvCmd(a *app) *cobra.Command {
 		Use:   "install [dir]",
 		Short: "Add a pre-commit hook that runs `tw env` (never overwrites a hook)",
 		Long: "Write .git/hooks/pre-commit (or core.hooksPath) so every commit runs\n" +
-			"`tw env --quiet`. An existing pre-commit hook is never overwritten.",
+			"`tw env --hook --quiet`: the commit is blocked only by secrets in staged\n" +
+			"files or a tracked .env; .env/.env.example drift is a warning.\n" +
+			"An existing pre-commit hook is never overwritten.",
 		Example: "  tw env hook install --dry-run\n  tw env hook install",
 		Args:    usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -70,7 +80,8 @@ func newEnvCmd(a *app) *cobra.Command {
 }
 
 // renderEnv prints the findings grouped by file. With --quiet (as in the git
-// hook) only problems are printed, so a clean check prints nothing.
+// hook) only problems and warnings are printed, so a clean check prints
+// nothing.
 func renderEnv(r *output.Renderer, rep env.Report, quiet bool) {
 	if !quiet {
 		var files []string
@@ -91,7 +102,7 @@ func renderEnv(r *output.Renderer, rep env.Report, quiet bool) {
 	}
 
 	for _, f := range rep.Findings {
-		if quiet && f.Severity != env.SeverityProblem {
+		if quiet && f.Severity == env.SeverityInfo {
 			continue
 		}
 		where := f.File
@@ -99,15 +110,18 @@ func renderEnv(r *output.Renderer, rep env.Report, quiet bool) {
 			where = fmt.Sprintf("%s:%d", f.File, f.Line)
 		}
 		mark := r.Status(output.LevelDim, "·")
-		if f.Severity == env.SeverityProblem {
+		switch f.Severity {
+		case env.SeverityProblem:
 			mark = r.Status(output.LevelBad, "✗")
+		case env.SeverityWarning:
+			mark = r.Status(output.LevelWarn, "!")
 		}
 		if where != "" {
 			r.Line("%s %s  %s", mark, where, f.Message)
 		} else {
 			r.Line("%s %s", mark, f.Message)
 		}
-		if f.Fix != "" && f.Severity == env.SeverityProblem {
+		if f.Fix != "" && f.Severity != env.SeverityInfo {
 			r.Line("    %s", r.Status(output.LevelDim, "→ "+f.Fix))
 		}
 	}

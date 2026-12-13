@@ -12,15 +12,56 @@ import (
 	"github.com/shariffcc/toolwright/internal/units"
 )
 
-// Docker action IDs. Docker needs access to its socket, not root.
+// Docker action ID prefixes; each action removes exactly one container or
+// image, named by its full ID in Target. Docker needs access to its socket,
+// not root.
+//
+// tw never calls the daemon's prune endpoints: a prune removes whatever
+// matches when it runs, which may be more than the preview showed. Build
+// cache and volumes have no per-item removal outside prune, so they are
+// reported with a hint and left to the user.
 const (
-	idDockerContainers = "clean.docker.containers"
-	idDockerImages     = "clean.docker.images"
-	idDockerBuildCache = "clean.docker.build-cache"
-	idDockerVolumes    = "clean.docker.volumes"
+	dockerContainerPrefix = "clean.docker.container."
+	dockerImagePrefix     = "clean.docker.image."
 )
 
-// docker plans prunes from the daemon's own disk usage report.
+// shortID is the 12-character form docker shows, without "sha256:".
+func shortID(id string) string {
+	id = strings.TrimPrefix(id, "sha256:")
+	if len(id) > 12 {
+		id = id[:12]
+	}
+	return id
+}
+
+func containerActionID(id string) string { return dockerContainerPrefix + shortID(id) }
+func imageActionID(id string) string     { return dockerImagePrefix + shortID(id) }
+
+// dockerActions lists one removal per stopped container and dangling image.
+func dockerActions(du dockerx.DiskUsage) []confirm.Action {
+	var actions []confirm.Action
+	for _, c := range du.StoppedContainers() {
+		what := "docker container"
+		if n := c.Name(); n != "" {
+			what += " " + n
+		}
+		actions = append(actions, confirm.Action{
+			ID: containerActionID(c.ID), Kind: confirm.KindDelete, Target: c.ID,
+			Description: fmt.Sprintf("Remove stopped %s (%s)", what, c.State),
+			Bytes:       max(c.SizeRw, 0),
+		})
+	}
+	for _, img := range du.DanglingImages() {
+		actions = append(actions, confirm.Action{
+			ID: imageActionID(img.ID), Kind: confirm.KindDelete, Target: img.ID,
+			Description: "Remove dangling (untagged, unused) docker image",
+			Bytes:       img.ReclaimableBytes(),
+		})
+	}
+	return actions
+}
+
+// docker plans removals from the daemon's own disk usage report.
 func (b *builder) docker(ctx context.Context) planned {
 	if b.d.Docker == nil {
 		return planned{summary: CategorySummary{Name: CatDocker, ActionIDs: []string{}, Skipped: "docker not checked"}}
@@ -35,54 +76,18 @@ func (b *builder) docker(ctx context.Context) planned {
 		return skipped(CatDocker, err.Error())
 	}
 
-	r := du.Reclaimable()
-	var actions []confirm.Action
-	if r.StoppedContainers > 0 {
-		actions = append(actions, confirm.Action{
-			ID: idDockerContainers, Kind: confirm.KindExec, Target: "docker container prune",
-			Description: fmt.Sprintf("Remove %d stopped docker container(s)", r.StoppedContainers),
-			Bytes:       r.ContainersBytes,
-		})
-	}
-	if r.DanglingImages > 0 {
-		actions = append(actions, confirm.Action{
-			ID: idDockerImages, Kind: confirm.KindExec, Target: "docker image prune",
-			Description: fmt.Sprintf("Remove %d dangling (untagged, unused) docker image(s)", r.DanglingImages),
-			Bytes:       r.DanglingImagesBytes,
-		})
-	}
-	if r.BuildCacheRecords > 0 {
-		actions = append(actions, confirm.Action{
-			ID: idDockerBuildCache, Kind: confirm.KindExec, Target: "docker builder prune",
-			Description: "Remove unused docker build cache (frees up to the size shown)",
-			Bytes:       r.BuildCacheBytes,
-		})
-	}
-	if b.o.DockerVolumes && r.UnusedVolumes > 0 {
-		actions = append(actions, confirm.Action{
-			ID: idDockerVolumes, Kind: confirm.KindExec, Target: "docker volume prune",
-			// Docker 23+ prunes only anonymous volumes by default; named
-			// ones (databases...) are kept, hence "up to".
-			Description: fmt.Sprintf("Remove unused docker volumes (%d unused; Docker 23+ keeps named volumes; frees up to the size shown)", r.UnusedVolumes),
-			Bytes:       r.UnusedVolumesBytes,
-		})
-	}
-
-	p := newPlanned(CatDocker, actions)
-	p.summary.Detail = dockerDetail(r, b.o.DockerVolumes)
+	p := newPlanned(CatDocker, dockerActions(du))
+	p.summary.Detail = dockerDetail(du.Reclaimable())
 	return p
 }
 
-// dockerDetail is a one-line breakdown, e.g. for `tw disk`.
-func dockerDetail(r dockerx.Reclaimable, volumes bool) string {
-	parts := []string{
+// dockerDetail is a one-line breakdown, e.g. for `tw disk`. Build cache and
+// volumes are only reported, with the docker command that frees them.
+func dockerDetail(r dockerx.Reclaimable) string {
+	return strings.Join([]string{
 		"dangling images " + units.FormatSize(r.DanglingImagesBytes),
 		"stopped containers " + units.FormatSize(r.ContainersBytes),
-		"build cache " + units.FormatSize(r.BuildCacheBytes),
-	}
-	v := "unused volumes " + units.FormatSize(r.UnusedVolumesBytes)
-	if !volumes {
-		v += " (opt-in: clean.docker_volumes)"
-	}
-	return strings.Join(append(parts, v), ", ")
+		"build cache " + units.FormatSize(r.BuildCacheBytes) + " (not removed: run `docker builder prune`)",
+		"unused volumes " + units.FormatSize(r.UnusedVolumesBytes) + " (not removed: check `docker volume ls`)",
+	}, ", ")
 }

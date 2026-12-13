@@ -25,6 +25,9 @@ type Severity string
 // Severities.
 const (
 	SeverityProblem Severity = "problem"
+	// SeverityWarning is a problem that does not fail the check in the
+	// pre-commit hook (see Report.ForHook).
+	SeverityWarning Severity = "warning"
 	SeverityInfo    Severity = "info"
 )
 
@@ -86,6 +89,35 @@ type Report struct {
 
 // Failed reports whether any finding is a problem (exit code 3).
 func (r Report) Failed() bool { return r.Problems > 0 }
+
+// BlocksCommit reports whether a finding must stop a commit: a secret in a
+// staged file, or an env file that is tracked or staged. Drift between .env
+// and its template, or a missing ignore rule, never blocks a commit.
+func (f Finding) BlocksCommit() bool {
+	switch f.Kind {
+	case KindSecret, KindTracked, KindStagedEnv:
+		return true
+	}
+	return false
+}
+
+// ForHook is the report as the pre-commit hook judges it: problems that do
+// not block a commit become warnings, so only leaks fail the check.
+func (r Report) ForHook() Report {
+	out := r
+	out.Findings = make([]Finding, len(r.Findings))
+	out.Problems = 0
+	for i, f := range r.Findings {
+		if f.Severity == SeverityProblem && !f.BlocksCommit() {
+			f.Severity = SeverityWarning
+		}
+		if f.Severity == SeverityProblem {
+			out.Problems++
+		}
+		out.Findings[i] = f
+	}
+	return out
+}
 
 // Deps are what env needs from the system.
 type Deps struct {

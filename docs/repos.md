@@ -23,6 +23,13 @@ symlinks, hidden directories, `node_modules` and `vendor`.
 **Offline by default.** Ahead/behind counts come from the last fetched state
 of the remote. Use `--fetch` to refresh them first.
 
+**Fetching never hangs.** `git fetch` (and `git pull` in `tw repos pull`)
+runs in its own session with no terminal and stdin from `/dev/null`, with
+askpass programs disabled, so ssh can't stop to ask for a passphrase or a
+host key: it fails, and the repo is reported with `fetch_error`. Each fetch
+has a 60-second limit; when it runs out, git and the ssh it started are
+killed.
+
 A repo needs attention when it is dirty (untracked files count), behind or
 ahead of its upstream, has stashes, has no upstream, its upstream branch is
 gone, its HEAD is detached, or git reported an error.

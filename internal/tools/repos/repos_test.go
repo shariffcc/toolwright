@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shariffcc/toolwright/internal/platform"
+	"github.com/shariffcc/toolwright/internal/platform/platformtest"
 )
 
 // gitTest skips the test when git is missing and isolates every git process
@@ -302,4 +303,49 @@ func TestScanIsReadOnly(t *testing.T) {
 		assert.False(t, rec.ran(sub), "offline scan must not run git %s", sub)
 	}
 	assert.True(t, rec.ran("status"))
+}
+
+// End to end: a remote whose ssh hangs (asking for a passphrase, or a host
+// that never answers) costs one per-repo timeout. The "no terminal" check
+// only bites when the tests run with a terminal; TestFetchRunsDetached and
+// the platform Detach tests cover setsid and the group kill everywhere.
+func TestScanFetchSSHCannotHang(t *testing.T) {
+	f := newFixture(t)
+	dir := f.clone(t, "hung")
+	marker := filepath.Join(t.TempDir(), "tty")
+	ssh := filepath.Join(t.TempDir(), "fake-ssh")
+	// Records whether a terminal was reachable, then hangs like a stuck ssh.
+	script := "#!/bin/sh\nif (exec 3</dev/tty) 2>/dev/null; then echo tty > " + marker +
+		"; else echo none > " + marker + "; fi\nsleep 60\n"
+	require.NoError(t, os.WriteFile(ssh, []byte(script), 0o755)) //nolint:gosec // must be executable
+	// Overrides any core.sshCommand or GIT_SSH_COMMAND from outside.
+	t.Setenv("GIT_SSH_COMMAND", ssh)
+	gitRun(t, dir, "remote", "set-url", "origin", "ssh://git@example.invalid/hung.git")
+
+	start := time.Now()
+	rep, err := Scan(context.Background(), realDeps(), Options{Roots: []string{f.root}, Fetch: true, FetchTimeout: 500 * time.Millisecond})
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), 10*time.Second)
+	require.Len(t, rep.Repos, 1)
+	assert.Equal(t, "timed out after 500ms", rep.Repos[0].FetchError)
+
+	data, err := os.ReadFile(marker)
+	require.NoError(t, err, "fake ssh ran")
+	assert.Equal(t, "none", strings.TrimSpace(string(data)), "ssh must not reach a terminal")
+}
+
+// git fetch is detached from the terminal with askpass disabled; the local
+// `git remote` check is not.
+func TestFetchRunsDetached(t *testing.T) {
+	fake := &platformtest.FakeRunner{Responses: map[string]platformtest.Response{
+		"git -C /p remote":        {Stdout: "origin\n"},
+		"git -C /p fetch --quiet": {},
+	}}
+	require.NoError(t, fetchOne(context.Background(), fake, "/p", time.Second))
+	cmds := fake.Cmds()
+	require.Len(t, cmds, 2)
+	assert.False(t, cmds[0].Detach)
+	assert.True(t, cmds[1].Detach)
+	assert.Contains(t, cmds[1].Env, "GIT_ASKPASS=")
+	assert.Contains(t, cmds[1].Env, "SSH_ASKPASS_REQUIRE=never")
 }

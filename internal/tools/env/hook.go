@@ -12,13 +12,21 @@ import (
 	"github.com/shariffcc/toolwright/internal/confirm"
 )
 
-// HookScript is the pre-commit hook `tw env hook install` writes. It skips
-// (rather than blocks the commit) when tw is not installed, so cloning the
-// repo on another machine never breaks `git commit`.
+// HookScript is the pre-commit hook `tw env hook install` writes. It runs
+// `tw env --hook`, which blocks a commit only on secrets or a tracked or
+// staged env file; .env drift is printed as a warning.
+//
+// It prefers the `toolwright` name, because `tw` may be another program on
+// systems where install.sh installed only `toolwright`. It skips (rather
+// than blocks the commit) when neither is installed, so cloning the repo on
+// another machine never breaks `git commit`.
 const HookScript = `#!/bin/sh
 # Installed by toolwright (tw env hook install).
-command -v tw >/dev/null 2>&1 || { echo "toolwright: tw not found, skipping env check" >&2; exit 0; }
-exec tw env --quiet "$(git rev-parse --show-toplevel)"
+if command -v toolwright >/dev/null 2>&1; then tw=toolwright
+elif command -v tw >/dev/null 2>&1; then tw=tw
+else echo "toolwright: not installed, skipping env check" >&2; exit 0
+fi
+exec "$tw" env --hook --quiet "$(git rev-parse --show-toplevel)"
 `
 
 // PlanHookInstall plans writing HookScript as the repo's pre-commit hook.
@@ -57,7 +65,7 @@ func PlanHookInstall(ctx context.Context, d Deps, dir string) (confirm.Plan, con
 		return confirm.Plan{}, nil, err
 	}
 	if exists {
-		act.Blocked = fmt.Sprintf("a pre-commit hook already exists at %s; add `tw env --quiet` to it yourself", hook)
+		act.Blocked = fmt.Sprintf("a pre-commit hook already exists at %s; add `tw env --hook --quiet` to it yourself", hook)
 	}
 	plan := confirm.Plan{
 		Tool:    "env",
@@ -77,8 +85,14 @@ func PlanHookInstall(ctx context.Context, d Deps, dir string) (confirm.Plan, con
 		if err := d.FS.MkdirAll(filepath.Dir(a.Target), 0o755); err != nil {
 			return err
 		}
-		// 0o755: git only runs hooks that are executable.
-		return d.FS.WriteFile(a.Target, []byte(HookScript), 0o755)
+		// O_EXCL closes the gap between the check above and the write: a
+		// hook created in between is never overwritten. 0o755: git only
+		// runs hooks that are executable.
+		err = d.FS.CreateExclusive(a.Target, []byte(HookScript), 0o755)
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("a pre-commit hook appeared at %s; not overwriting it", a.Target)
+		}
+		return err
 	}
 	return plan, exec, nil
 }

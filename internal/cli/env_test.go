@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -86,4 +87,31 @@ func TestEnvHookInstallDryRunWritesNothing(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(out), &o))
 	assert.Contains(t, o.Data.Plan.Actions[0].Blocked, "already exists")
+}
+
+// `tw env --hook` (the pre-commit hook) passes on .env drift but fails on a
+// tracked .env.
+func TestEnvHookModeBlocksOnlyLeaks(t *testing.T) {
+	isolate(t)
+	dir := t.TempDir()
+	gitRepo(t, dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(".env\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".env.example"), []byte("A=\nB=\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".env"), []byte("A=1\n"), 0o600))
+
+	code, _, _ := run(t, "env", dir)
+	assert.Equal(t, apperr.ExitCheckFailed, code, "plain tw env fails on drift")
+
+	code, out, errOut := run(t, "env", "--hook", "--quiet", "--plain", dir)
+	assert.Equal(t, apperr.ExitOK, code, errOut)
+	assert.Contains(t, out+errOut, "B is in .env.example but missing from .env", "drift is still shown")
+
+	code, out, _ = run(t, "env", "--hook", "--json", dir)
+	assert.Equal(t, apperr.ExitOK, code)
+	assert.Contains(t, out, `"severity": "warning"`)
+
+	cmd := exec.CommandContext(t.Context(), "git", "-C", dir, "add", "-f", ".env")
+	require.NoError(t, cmd.Run())
+	code, _, _ = run(t, "env", "--hook", dir)
+	assert.Equal(t, apperr.ExitCheckFailed, code, "a tracked .env blocks the commit")
 }

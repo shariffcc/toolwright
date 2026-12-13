@@ -17,8 +17,6 @@ color = "auto"
 node_modules_older_than = "30d"
 # journald logs older than this are vacuumed.
 journal_keep = "7d"
-# Also prune unused docker volumes (can delete data, so off by default).
-docker_volumes = false
 
 [ssl]
 # Checked by "tw ssl" when no domains are given on the command line.

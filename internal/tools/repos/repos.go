@@ -111,6 +111,22 @@ var gitEnv = []string{
 	"LC_ALL=C",              // stable, English messages for errors we show
 }
 
+// netEnv is added to git calls that reach a remote (fetch, pull), on top of
+// gitEnv: no askpass program either (an empty GIT_ASKPASS overrides
+// core.askPass and SSH_ASKPASS for git; SSH_ASKPASS_REQUIRE=never for
+// ssh), so a missing credential fails instead of opening a dialog.
+var netEnv = append(append([]string{}, gitEnv...), "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never")
+
+// netGit builds a git command that talks to a remote. It runs detached from
+// the terminal (setsid, stdin /dev/null), so ssh can never stop to ask for
+// a passphrase or host key and hang the scan.
+func netGit(path string, args ...string) platform.Cmd {
+	c := git(path, args...)
+	c.Env = netEnv
+	c.Detach = true
+	return c
+}
+
 // git builds a git command run against the repo at path.
 func git(path string, args ...string) platform.Cmd {
 	return platform.Cmd{Name: "git", Args: append([]string{"-C", path}, args...), Env: gitEnv}
@@ -215,7 +231,7 @@ func fetchOne(ctx context.Context, run platform.Runner, path string, timeout tim
 	defer cancel()
 	// No --all or --prune: fetch exactly what a plain `git fetch` would and
 	// never delete remote-tracking refs behind the user's back.
-	if _, err := run.Output(ctx, git(path, "fetch", "--quiet")); err != nil {
+	if _, err := run.Output(ctx, netGit(path, "fetch", "--quiet")); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return fmt.Errorf("timed out after %s", timeout)
 		}

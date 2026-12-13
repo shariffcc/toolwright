@@ -4,6 +4,7 @@
 package platform
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,6 +23,9 @@ type FS interface {
 	Lstat(name string) (fs.FileInfo, error)
 	Readlink(name string) (string, error)
 	WriteFile(name string, data []byte, perm fs.FileMode) error
+	// CreateExclusive writes a new file and fails with fs.ErrExist if
+	// anything (even a dangling symlink) is already at name.
+	CreateExclusive(name string, data []byte, perm fs.FileMode) error
 	MkdirAll(name string, perm fs.FileMode) error
 	RemoveAll(name string) error
 }
@@ -62,6 +66,24 @@ func (o OSFS) Readlink(name string) (string, error) { return os.Readlink(o.path(
 // WriteFile creates or truncates a file.
 func (o OSFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return os.WriteFile(o.path(name), data, perm)
+}
+
+// CreateExclusive creates name with O_EXCL, so it never replaces or writes
+// through an existing file or symlink, even one created after a check. If
+// the write fails, the partial file is removed.
+func (o OSFS) CreateExclusive(name string, data []byte, perm fs.FileMode) error {
+	p := o.path(name)
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	cerr := f.Close()
+	if werr != nil || cerr != nil {
+		_ = os.Remove(p)
+		return errors.Join(werr, cerr)
+	}
+	return nil
 }
 
 // MkdirAll creates a directory and any missing parents.

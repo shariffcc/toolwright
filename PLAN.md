@@ -193,7 +193,7 @@ One-shot safe cleanup with an itemized preview and estimated freed space:
 - apt cache (`apt-get clean`), orphaned packages (`autoremove` preview)
 - journald vacuum (configurable, default keep 7 days)
 - old kernels: delegated to apt's own autoremove logic (previewed with `apt-get -s autoremove`), so apt's rules protect the running and newest kernels; Toolwright never picks kernels itself
-- docker: dangling images, stopped containers, build cache (opt-in: unused volumes)
+- docker: dangling images and stopped containers, removed one by one by the IDs shown in the preview (each re-checked just before removal; never through Docker's prune endpoints). Build cache and unused volumes have no per-item removal outside prune, so they are reported with a hint, never removed.
 - `node_modules` not touched in N days (default 30) under configured project roots
 - user caches (npm/pnpm/yarn/go/pip)
 - Flags: `--only apt,docker`, `--skip kernels`, `--older-than 30d`
@@ -239,7 +239,7 @@ Scans for git repos (default: configured project roots). Per repo: branch, dirty
 - Compares `.env` with `.env.example` (and `.env.*` variants): missing keys, extra keys, empty values
 - **Secret leak check:** warns if `.env*` files are not git-ignored or are already tracked by git
 - Scans staged files for common secret patterns (AWS keys, private keys, tokens)
-- `tw env hook install`: adds a pre-commit hook that runs this check
+- `tw env hook install`: adds a pre-commit hook that runs this check in hook mode (`tw env --hook`): only secrets or a tracked/staged env file block the commit; `.env`/`.env.example` drift is a warning. The hook file is created with `O_EXCL`.
 - Exit code 3 on problems (CI-friendly)
 
 **`tw deps [dir]`** · v0.3
@@ -329,7 +329,6 @@ color = "auto"            # auto | always | never
 [clean]
 node_modules_older_than = "30d"
 journal_keep = "7d"
-docker_volumes = false
 
 [ssl]
 domains = ["example.com", "api.example.com"]
@@ -395,11 +394,11 @@ The `.deb` must not declare a conflict with anything. Check at build time that `
 Commands: `sys`, `ports` (+kill), `disk`, `clean`, `repos`, `env`, `ssl`, `version`, `doctor`, `completion`, `config`.
 
 Done when:
-- [ ] Every command supports `--json` with the shared envelope and documented exit codes
-- [ ] Destructive commands use the shared confirm flow with `--dry-run` / `--yes`
+- [x] Every command supports `--json` with the shared envelope and documented exit codes
+- [x] Destructive commands use the shared confirm flow with `--dry-run` / `--yes`
 - [ ] `.deb` installs cleanly on fresh Debian 12 and Ubuntu 24.04 containers; `tw` and `toolwright` both work
 - [ ] README with install instructions and a text output example per command (VHS GIFs later), plus `docs/<command>.md` for each
-- [ ] CI green; tagged release `v0.1.0` published with `.deb` assets
+- [ ] CI green; tagged release `v1.0.0` published with `.deb` assets (the v0.1 milestone ships as 1.0.0)
 
 ### v0.2
 `net`, `dns`, `http`, `share`, `cron`, `proc`, `logs`, `docker`, `save/run/saved`, `history`, `mcp` (read-only), `audit` (viewer; the JSONL writer ships in v0.1), `update`, APT repo live.
