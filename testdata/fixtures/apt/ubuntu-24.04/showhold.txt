@@ -1,0 +1,4 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: apt-mark showhold  (after apt-mark hold cron)
+# exit: 0
+cron

@@ -1,0 +1,7 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl show nosuchunit.service -p Id,LoadState,ActiveState,SubState --no-pager
+# exit: 0
+Id=nosuchunit.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead

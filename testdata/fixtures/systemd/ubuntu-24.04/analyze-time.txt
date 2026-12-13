@@ -1,0 +1,5 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemd-analyze time  (container: no firmware/loader/kernel phases)
+# exit: 0
+Startup finished in 298ms (userspace) 
+graphical.target reached after 288ms in userspace.

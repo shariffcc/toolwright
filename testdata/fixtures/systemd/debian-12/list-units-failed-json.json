@@ -1,0 +1,4 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl list-units --state=failed --output=json --no-pager
+# exit: 0
+[{"unit":"twfail.service","load":"loaded","active":"failed","sub":"failed","description":"tw fact check: always fails"}]

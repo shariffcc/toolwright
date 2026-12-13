@@ -1,0 +1,4 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl --user list-units --no-pager  (as root, no session bus; stderr)
+# exit: 1
+Failed to connect to bus: No medium found

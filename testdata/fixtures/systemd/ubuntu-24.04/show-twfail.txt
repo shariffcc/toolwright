@@ -1,0 +1,13 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl show twfail.service -p Id,LoadState,ActiveState,SubState,Result,MainPID,MemoryCurrent,NRestarts,ActiveEnterTimestamp,StateChangeTimestamp --no-pager  (twfail.service runs /bin/false)
+# exit: 0
+MainPID=0
+Result=exit-code
+NRestarts=0
+MemoryCurrent=[not set]
+Id=twfail.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Sun 2026-12-13 13:18:10 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:18:10 UTC

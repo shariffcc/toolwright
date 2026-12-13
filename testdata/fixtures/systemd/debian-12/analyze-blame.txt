@@ -1,0 +1,18 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemd-analyze blame --no-pager | head -15
+# exit: 0
+94ms user-runtime-dir@1000.service
+65ms systemd-journald.service
+37ms user@1000.service
+27ms systemd-logind.service
+23ms systemd-journal-flush.service
+21ms ssh.service
+12ms e2scrub_reap.service
+11ms dev-hugepages.mount
+10ms systemd-tmpfiles-setup.service
+10ms sys-kernel-debug.mount
+ 9ms sys-kernel-tracing.mount
+ 9ms modprobe@configfs.service
+ 8ms modprobe@dm_mod.service
+ 8ms modprobe@drm.service
+ 8ms modprobe@efi_pstore.service

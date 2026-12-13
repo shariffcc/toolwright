@@ -1,0 +1,7 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl show nosuchunit.service -p Id,LoadState,ActiveState,SubState --no-pager
+# exit: 0
+Id=nosuchunit.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead

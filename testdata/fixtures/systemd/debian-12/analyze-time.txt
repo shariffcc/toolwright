@@ -1,0 +1,5 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemd-analyze time  (container: no firmware/loader/kernel phases)
+# exit: 0
+Startup finished in 234ms (userspace) 
+graphical.target reached after 227ms in userspace.

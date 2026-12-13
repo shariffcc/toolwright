@@ -1,0 +1,62 @@
+# image: ubuntu:22.04 (Ubuntu 22.04.5 LTS; systemd 249 (249.11-0ubuntu3.23)), captured 2026-12-13
+# command: systemctl list-units --type=service --all --plain --no-legend --no-pager
+# exit: 0
+apt-daily-upgrade.service            loaded    inactive dead    Daily apt upgrade and clean activities
+apt-daily.service                    loaded    inactive dead    Daily apt download activities
+auditd.service                       not-found inactive dead    auditd.service
+connman.service                      not-found inactive dead    connman.service
+console-getty.service                loaded    inactive dead    Console Getty
+cron.service                         loaded    active   running Regular background program processing daemon
+dbus.service                         loaded    active   running D-Bus System Message Bus
+display-manager.service              not-found inactive dead    display-manager.service
+dpkg-db-backup.service               loaded    inactive dead    Daily dpkg database backup service
+e2scrub_all.service                  loaded    inactive dead    Online ext4 Metadata Check for All Filesystems
+e2scrub_reap.service                 loaded    inactive dead    Remove Stale Online ext4 Metadata Check Snapshots
+emergency.service                    loaded    inactive dead    Emergency Shell
+fstrim.service                       loaded    inactive dead    Discard unused blocks on filesystems from /etc/fstab
+getty-static.service                 loaded    inactive dead    getty on tty2-tty6 if dbus and logind are not available
+getty@tty1.service                   loaded    active   running Getty on tty1
+kmod-static-nodes.service            loaded    inactive dead    Create List of Static Device Nodes
+modprobe@configfs.service            loaded    inactive dead    Load Kernel Module configfs
+modprobe@drm.service                 loaded    inactive dead    Load Kernel Module drm
+modprobe@efi_pstore.service          loaded    inactive dead    Load Kernel Module efi_pstore
+modprobe@fuse.service                loaded    inactive dead    Load Kernel Module fuse
+motd-news.service                    loaded    inactive dead    Message of the Day
+NetworkManager.service               not-found inactive dead    NetworkManager.service
+plymouth-quit-wait.service           not-found inactive dead    plymouth-quit-wait.service
+plymouth-start.service               not-found inactive dead    plymouth-start.service
+rc-local.service                     loaded    inactive dead    /etc/rc.local Compatibility
+rescue.service                       loaded    inactive dead    Rescue Shell
+ssh.service                          loaded    active   running OpenBSD Secure Shell server
+syslog.service                       not-found inactive dead    syslog.service
+systemd-ask-password-console.service loaded    inactive dead    Dispatch Password Requests to Console
+systemd-ask-password-wall.service    loaded    inactive dead    Forward Password Requests to Wall
+systemd-binfmt.service               loaded    inactive dead    Set Up Additional Binary Formats
+systemd-boot-system-token.service    loaded    inactive dead    Store a System Token in an EFI Variable
+systemd-fsck-root.service            loaded    inactive dead    File System Check on Root Device
+systemd-fsckd.service                loaded    inactive dead    File System Check Daemon to report status
+systemd-initctl.service              loaded    inactive dead    initctl Compatibility Daemon
+systemd-journal-flush.service        loaded    active   exited  Flush Journal to Persistent Storage
+systemd-journald.service             loaded    active   running Journal Service
+systemd-logind.service               loaded    active   running User Login Management
+systemd-machine-id-commit.service    loaded    inactive dead    Commit a transient machine-id on disk
+systemd-modules-load.service         loaded    inactive dead    Load Kernel Modules
+systemd-networkd.service             loaded    inactive dead    Network Configuration
+systemd-pstore.service               loaded    inactive dead    Platform Persistent Storage Archival
+systemd-random-seed.service          loaded    inactive dead    Load/Save Random Seed
+systemd-remount-fs.service           loaded    active   exited  Remount Root and Kernel File Systems
+systemd-resolved.service             loaded    active   running Network Name Resolution
+systemd-sysctl.service               loaded    active   exited  Apply Kernel Variables
+systemd-sysusers.service             loaded    active   exited  Create System Users
+systemd-tmpfiles-clean.service       loaded    inactive dead    Cleanup of Temporary Directories
+systemd-tmpfiles-setup-dev.service   loaded    active   exited  Create Static Device Nodes in /dev
+systemd-tmpfiles-setup.service       loaded    active   exited  Create Volatile Files and Directories
+systemd-udevd.service                not-found inactive dead    systemd-udevd.service
+systemd-update-done.service          not-found inactive dead    systemd-update-done.service
+systemd-update-utmp-runlevel.service loaded    inactive dead    Record Runlevel Change in UTMP
+systemd-update-utmp.service          loaded    active   exited  Record System Boot/Shutdown in UTMP
+systemd-user-sessions.service        loaded    active   exited  Permit User Sessions
+systemd-vconsole-setup.service       not-found inactive dead    systemd-vconsole-setup.service
+twfail.service                       loaded    failed   failed  tw fact check: always fails
+user-runtime-dir@1000.service        loaded    active   exited  User Runtime Directory /run/user/1000
+user@1000.service                    loaded    active   running User Manager for UID 1000

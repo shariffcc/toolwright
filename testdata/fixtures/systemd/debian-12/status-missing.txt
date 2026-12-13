@@ -1,0 +1,4 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl status nosuchunit.service --no-pager  (stderr)
+# exit: 4
+Unit nosuchunit.service could not be found.

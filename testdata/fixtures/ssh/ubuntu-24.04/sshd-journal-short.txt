@@ -1,0 +1,14 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: journalctl -t sshd -t sshd-session --no-pager -o short-iso  (after one wrong password, one invalid user, one publickey-only attempt)
+# exit: 0
+2026-12-13T13:18:14+00:00 18b5d7517887 sshd[1148]: Server listening on 0.0.0.0 port 22.
+2026-12-13T13:18:14+00:00 18b5d7517887 sshd[1148]: Server listening on :: port 22.
+2026-12-13T13:18:15+00:00 18b5d7517887 sshd[1152]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1  user=tester
+2026-12-13T13:18:17+00:00 18b5d7517887 sshd[1152]: Failed password for tester from 127.0.0.1 port 44044 ssh2
+2026-12-13T13:18:19+00:00 18b5d7517887 sshd[1152]: Connection closed by authenticating user tester 127.0.0.1 port 44044 [preauth]
+2026-12-13T13:18:19+00:00 18b5d7517887 sshd[1156]: Invalid user nosuchuser from 127.0.0.1 port 44054
+2026-12-13T13:18:19+00:00 18b5d7517887 sshd[1156]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-13T13:18:19+00:00 18b5d7517887 sshd[1156]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1
+2026-12-13T13:18:21+00:00 18b5d7517887 sshd[1156]: Failed password for invalid user nosuchuser from 127.0.0.1 port 44054 ssh2
+2026-12-13T13:18:23+00:00 18b5d7517887 sshd[1156]: Connection closed by invalid user nosuchuser 127.0.0.1 port 44054 [preauth]
+2026-12-13T13:18:23+00:00 18b5d7517887 sshd[1159]: Connection closed by authenticating user tester 127.0.0.1 port 52180 [preauth]

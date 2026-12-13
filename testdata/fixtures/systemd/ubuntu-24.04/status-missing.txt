@@ -1,0 +1,4 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl status nosuchunit.service --no-pager  (stderr)
+# exit: 4
+Unit nosuchunit.service could not be found.

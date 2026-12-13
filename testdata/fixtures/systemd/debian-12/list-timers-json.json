@@ -1,0 +1,4 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl list-timers --all --output=json --no-pager
+# exit: 0
+[{"next":1797168755267602,"left":1797168755267602,"last":0,"passed":0,"unit":"systemd-tmpfiles-clean.timer","activates":"systemd-tmpfiles-clean.service"},{"next":1797202993847990,"left":1797202993847990,"last":0,"passed":0,"unit":"apt-daily.timer","activates":"apt-daily.service"},{"next":1797206400000000,"left":1797206400000000,"last":0,"passed":0,"unit":"dpkg-db-backup.timer","activates":"dpkg-db-backup.service"},{"next":1797229032967082,"left":1797229032967082,"last":0,"passed":0,"unit":"apt-daily-upgrade.timer","activates":"apt-daily-upgrade.service"},{"next":1797736236425966,"left":1797736236425966,"last":0,"passed":0,"unit":"e2scrub_all.timer","activates":"e2scrub_all.service"},{"next":null,"left":null,"last":0,"passed":0,"unit":"fstrim.timer","activates":"fstrim.service"}]

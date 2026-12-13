@@ -1,0 +1,18 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemd-analyze blame --no-pager | head -15
+# exit: 0
+117ms user-runtime-dir@1001.service
+ 90ms systemd-journald.service
+ 40ms user@1001.service
+ 28ms systemd-journal-flush.service
+ 28ms systemd-logind.service
+ 18ms systemd-tmpfiles-setup.service
+ 17ms e2scrub_reap.service
+ 15ms systemd-journal-catalog-update.service
+ 13ms dev-hugepages.mount
+ 13ms sys-kernel-debug.mount
+ 12ms sys-kernel-tracing.mount
+ 10ms modprobe@configfs.service
+ 10ms modprobe@dm_mod.service
+ 10ms systemd-sysctl.service
+  9ms systemd-update-utmp.service

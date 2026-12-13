@@ -1,0 +1,8 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: journalctl -u cron -n 2 --no-pager  (as an unprivileged user, not in adm/systemd-journal; stdout+stderr, then rc)
+# exit: 0
+Hint: You are currently not seeing messages from other users and the system.
+      Users in groups 'adm', 'systemd-journal' can see all messages.
+      Pass -q to turn off this notice.
+-- No entries --
+rc=0

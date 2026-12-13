@@ -1,0 +1,21 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemd-analyze critical-chain --no-pager
+# exit: 0
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @288ms
+`-multi-user.target @288ms
+  `-systemd-logind.service @260ms +28ms
+    `-basic.target @254ms
+      `-sockets.target @254ms
+        `-ssh.socket @254ms
+          `-sysinit.target @250ms
+            `-systemd-update-done.service @243ms +6ms
+              `-systemd-journal-catalog-update.service @227ms +15ms
+                `-systemd-tmpfiles-setup.service @207ms +18ms
+                  `-systemd-journal-flush.service @177ms +28ms
+                    `-systemd-journald.service @76ms +90ms
+                      `-systemd-journald.socket @72ms
+                        `--.mount @62ms
+                          `--.slice @62ms

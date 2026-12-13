@@ -1,0 +1,4 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl list-units --state=failed --output=json --no-pager
+# exit: 0
+[{"unit":"twfail.service","load":"loaded","active":"failed","sub":"failed","description":"tw fact check: always fails"}]

@@ -1,0 +1,13 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl show cron.service -p Id,LoadState,ActiveState,SubState,Result,MainPID,MemoryCurrent,NRestarts,ActiveEnterTimestamp,StateChangeTimestamp --no-pager
+# exit: 0
+MainPID=1111
+Result=success
+NRestarts=0
+MemoryCurrent=364544
+Id=cron.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Sun 2026-12-13 13:17:35 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:17:35 UTC

@@ -1,0 +1,9 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl list-timers --all --plain --no-legend --no-pager
+# exit: 0
+Sun 2026-12-13 13:32:35 UTC 14min left  - - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Sun 2026-12-13 23:03:13 UTC 9h left     - - apt-daily.timer              apt-daily.service
+Mon 2026-12-14 00:00:00 UTC 10h left    - - dpkg-db-backup.timer         dpkg-db-backup.service
+Mon 2026-12-14 06:17:12 UTC 16h left    - - apt-daily-upgrade.timer      apt-daily-upgrade.service
+Sun 2026-12-20 03:10:36 UTC 6 days left - - e2scrub_all.timer            e2scrub_all.service
+-                           -           - - fstrim.timer                 fstrim.service

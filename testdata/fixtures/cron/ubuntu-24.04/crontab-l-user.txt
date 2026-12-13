@@ -1,0 +1,4 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: crontab -l  (user crontab "*/5 * * * * echo hi")
+# exit: 0
+*/5 * * * * echo hi
