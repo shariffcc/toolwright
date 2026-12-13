@@ -46,9 +46,9 @@ func TestScanSecrets(t *testing.T) {
 	}
 }
 
-func TestRedact(t *testing.T) {
-	assert.Equal(t, "AKIA…", redact(fakeAWSKey))
-	assert.Equal(t, "…", redact("abc"))
+func TestPreview(t *testing.T) {
+	assert.Equal(t, "AKIA…", preview(fakeAWSKey))
+	assert.Equal(t, "…", preview("abc"))
 }
 
 func TestIsBinary(t *testing.T) {
