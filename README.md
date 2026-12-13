@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://shariffcc.github.io/toolwright/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#examples">Examples</a> ·

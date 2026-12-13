@@ -19,7 +19,7 @@ DOCKER_GO := docker run --rm \
 	-v toolwright-gomod:/go/pkg/mod \
 	-v toolwright-gocache:/root/.cache
 
-.PHONY: all build test cover vet fmt lint check gendocs brand release-snapshot test-deb test-integration check-name clean
+.PHONY: all build test cover vet fmt lint check gendocs brand release-snapshot test-deb test-integration check-name clean site
 
 all: check build
 
@@ -71,3 +71,9 @@ check-name: ## Verify no Debian/Ubuntu package ships /usr/bin/tw (needs network)
 
 clean:
 	rm -rf bin dist coverage.out packaging/man packaging/completions
+
+site: ## Assemble the website (site/ + logo files) into _site/ for GitHub Pages
+	rm -rf _site && mkdir -p _site/brand
+	cp -r site/. _site/
+	cp assets/brand/*.svg assets/brand/*.png assets/brand/favicon.ico _site/brand/
+	touch _site/.nojekyll

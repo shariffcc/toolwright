@@ -1,6 +1,7 @@
 # build output
 /bin/
 /dist/
+/_site/
 coverage.out
 coverage.html
 
