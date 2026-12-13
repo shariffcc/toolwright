@@ -261,9 +261,9 @@ type builder struct {
 
 // planned is one category's contribution to the plan.
 type planned struct {
-	summary CategorySummary
-	actions []confirm.Action
-	warning string
+	summary  CategorySummary
+	actions  []confirm.Action
+	warnings []string
 }
 
 // newPlanned summarizes a category from its actions.
@@ -292,8 +292,10 @@ func (b *builder) add(p planned) {
 	if p.summary.ActionIDs == nil {
 		p.summary.ActionIDs = []string{}
 	}
-	if p.warning != "" && !slices.Contains(b.res.Warnings, p.warning) {
-		b.res.Warnings = append(b.res.Warnings, p.warning)
+	for _, w := range p.warnings {
+		if w != "" && !slices.Contains(b.res.Warnings, w) {
+			b.res.Warnings = append(b.res.Warnings, w)
+		}
 	}
 	b.res.Categories = append(b.res.Categories, p.summary)
 }
@@ -301,8 +303,8 @@ func (b *builder) add(p planned) {
 // skipped is a category that could not be inspected.
 func skipped(cat, why string) planned {
 	return planned{
-		summary: CategorySummary{Name: cat, Skipped: why},
-		warning: fmt.Sprintf("%s: %s, skipping", cat, why),
+		summary:  CategorySummary{Name: cat, Skipped: why},
+		warnings: []string{fmt.Sprintf("%s: %s, skipping", cat, why)},
 	}
 }
 

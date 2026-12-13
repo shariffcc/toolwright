@@ -84,7 +84,7 @@ func (b *builder) nodeModules(ctx context.Context) planned {
 		}
 	}
 	p := newPlanned(CatNodeModules, actions)
-	p.warning = strings.Join(warnings, "; ")
+	p.warnings = warnings
 	return p
 }
 

@@ -177,3 +177,67 @@ func TestOutcomeErr(t *testing.T) {
 	empty := NewOutcome(Plan{}, true, nil)
 	assert.NotNil(t, empty.Results, "results encode as [] not null")
 }
+
+// recordingPrompter remembers what Select was offered.
+type recordingPrompter struct {
+	fakePrompter
+	offered []Action
+	usedSel bool
+}
+
+func (r *recordingPrompter) Select(ctx context.Context, title string, acts []Action) ([]string, error) {
+	r.usedSel = true
+	r.offered = acts
+	return r.fakePrompter.Select(ctx, title, acts)
+}
+
+func optInPlan() Plan {
+	return Plan{Tool: "clean", Actions: []Action{
+		{ID: "clean.packages", Bytes: 10},
+		{ID: "clean.packages.meta.linux-generic", Bytes: 5, OptIn: true},
+	}}
+}
+
+// Opt-in actions never run by default: not with --yes, not after a yes/no
+// prompt, and not in the estimated total.
+func TestOptInActionsNeedAnExplicitPick(t *testing.T) {
+	ctx := context.Background()
+	assert.Equal(t, int64(10), optInPlan().TotalBytes())
+
+	d, acts, err := Decide(ctx, optInPlan(), Options{Yes: true})
+	require.NoError(t, err)
+	assert.Equal(t, Proceed, d)
+	assert.Equal(t, []string{"clean.packages"}, ids(acts), "--yes skips opt-in actions")
+
+	only := Plan{Tool: "clean", Actions: []Action{{ID: "clean.meta", OptIn: true}}}
+	d, acts, err = Decide(ctx, only, Options{Yes: true})
+	require.NoError(t, err)
+	assert.Equal(t, NothingToDo, d)
+	assert.Empty(t, acts)
+	d, _, err = Decide(ctx, only, Options{})
+	require.NoError(t, err, "non-interactive: nothing would run, so nothing to confirm")
+	assert.Equal(t, NothingToDo, d)
+
+	// Interactive without multi-select still uses the picker when an
+	// opt-in action is present; picking it runs it.
+	pr := &recordingPrompter{fakePrompter: fakePrompter{selected: []string{"clean.packages", "clean.packages.meta.linux-generic"}}}
+	_, acts, err = Decide(ctx, optInPlan(), Options{Interactive: true, Prompter: pr})
+	require.NoError(t, err)
+	assert.True(t, pr.usedSel)
+	assert.Len(t, pr.offered, 2)
+	assert.Equal(t, []string{"clean.packages", "clean.packages.meta.linux-generic"}, ids(acts))
+
+	// Keeping the defaults leaves the opt-in action out.
+	pr = &recordingPrompter{fakePrompter: fakePrompter{selected: []string{"clean.packages"}}}
+	_, acts, err = Decide(ctx, optInPlan(), Options{Interactive: true, MultiSelect: true, Prompter: pr})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"clean.packages"}, ids(acts))
+}
+
+func ids(acts []Action) []string {
+	out := []string{}
+	for _, a := range acts {
+		out = append(out, a.ID)
+	}
+	return out
+}

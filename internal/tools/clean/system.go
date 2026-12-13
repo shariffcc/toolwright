@@ -84,11 +84,18 @@ func sumFiles(fsys platform.FS, dir string, keep func(name string) bool) (bytes 
 // --- packages and kernels (apt autoremove) ---------------------------------
 
 // aptLists is what `apt-get -s autoremove` would remove, split into old
-// kernels and everything else. Toolwright never picks packages itself: apt's
-// rules (which protect the running and newest kernels) decide.
+// kernels, kernel metapackages and everything else. Toolwright never picks
+// packages itself: apt's rules (which protect the running and newest
+// kernels) decide.
 type aptLists struct {
 	packages []string
 	kernels  []string
+	metas    []string // kernel metapackages: opt-in only, see isKernelMetapackage
+}
+
+// all lists every package apt would remove.
+func (l aptLists) all() []string {
+	return append(append(append([]string{}, l.packages...), l.kernels...), l.metas...)
 }
 
 // kernelVersion matches a three-part kernel version inside a package name:
@@ -103,13 +110,40 @@ var kernelVersion = regexp.MustCompile(`(^|-)[0-9]+\.[0-9]+\.[0-9]+([-+]|$)`)
 // linux-hwe-6.5-headers-*, linux-objects-nvidia-*, linux-tools-6.8.0-40...
 // Any "linux-" package with a kernel version in its name counts, so
 // --skip kernels can't remove kernel pieces by calling them "packages".
-//
-// Metapackages (linux-generic, linux-generic-hwe-24.04,
-// linux-image-amd64...) are never kernels: they pull in future kernels, so
-// selecting them as "old kernels" would stop kernel updates. Like
-// linux-firmware and linux-libc-dev, they are ordinary packages.
+// Metapackages are never kernels (see isKernelMetapackage).
 func isKernelPackage(name string) bool {
 	return strings.HasPrefix(name, "linux-") && kernelVersion.MatchString(name)
+}
+
+// metaPrefixes start the names of the metapackages that track the newest
+// kernel of a flavour (Ubuntu's linux-generic*, linux-virtual*, cloud and
+// OEM flavours; Debian's linux-image-amd64...).
+var metaPrefixes = []string{
+	"linux-image-", "linux-headers-", "linux-modules-", "linux-tools-", "linux-cloud-tools-",
+	"linux-signed-", "linux-generic", "linux-virtual", "linux-lowlatency", "linux-oem",
+	"linux-hwe", "linux-kvm", "linux-aws", "linux-azure", "linux-gcp", "linux-oracle",
+	"linux-ibm", "linux-raspi", "linux-crashdump",
+}
+
+// isKernelMetapackage reports whether an apt package is a kernel
+// metapackage such as linux-generic-hwe-24.04 or linux-image-amd64.
+// Removing one stops kernel updates, so `tw clean` never removes one unless
+// the user picks it explicitly (an opt-in action). Versioned kernel
+// packages, shared "-common" tools and unrelated linux-* packages
+// (linux-firmware, linux-libc-dev, linux-base) are not metapackages.
+func isKernelMetapackage(name string) bool {
+	if !strings.HasPrefix(name, "linux-") || isKernelPackage(name) || strings.HasSuffix(name, "-common") {
+		return false
+	}
+	if strings.Contains(name, "-hwe-") {
+		return true
+	}
+	for _, p := range metaPrefixes {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // readAptLists runs apt's simulation (read-only, works without root).
@@ -129,26 +163,39 @@ func parseAptSimulation(out string) aptLists {
 		if len(f) < 2 || f[0] != "Remv" {
 			continue
 		}
-		if isKernelPackage(f[1]) {
+		switch {
+		case isKernelPackage(f[1]):
 			l.kernels = append(l.kernels, f[1])
-		} else {
+		case isKernelMetapackage(f[1]):
+			l.metas = append(l.metas, f[1])
+		default:
 			l.packages = append(l.packages, f[1])
 		}
 	}
 	return l
 }
 
-// autoremoveAction is one apt removal: its action (without size) and the
-// exact command to run.
+// metaIDPrefix starts the ID of each opt-in metapackage removal.
+const metaIDPrefix = "clean.packages.meta."
+
+// metaWarning explains why metapackages are opt-in.
+const metaWarning = "removing this stops kernel updates"
+
+// autoremoveAction is one apt removal: its action (without size), the
+// exact command to run, and for `apt-get remove` the packages it must
+// remove and nothing more (nil for `apt-get autoremove`).
 type autoremoveAction struct {
 	action confirm.Action
 	cmd    platform.Cmd
+	want   []string
 }
 
 // autoremoveActions turns apt's lists into actions for the selected
-// categories. With both selected, one `apt-get -y autoremove` does it all;
-// with one, `apt-get -y remove` gets exactly apt's list for that category.
-// The executor calls this again on fresh lists to check nothing changed.
+// categories. With both selected and no kernel metapackage in apt's list,
+// one `apt-get -y autoremove` does it all; otherwise `apt-get -y remove`
+// gets exactly apt's list for each category, and every metapackage is a
+// separate opt-in action (packages category). The executor calls this
+// again on fresh lists to check nothing changed.
 func autoremoveActions(l aptLists, cats []string) []autoremoveAction {
 	pk, kn := slices.Contains(cats, CatPackages), slices.Contains(cats, CatKernels)
 	remove := func(pkgs []string) platform.Cmd {
@@ -157,34 +204,45 @@ func autoremoveActions(l aptLists, cats []string) []autoremoveAction {
 		return platform.Cmd{Name: "apt-get", Args: append([]string{"-y", "-o", "APT::Get::AutomaticRemove=false", "remove"}, pkgs...), Env: aptEnv}
 	}
 	var out []autoremoveAction
-	switch {
-	case pk && kn:
-		all := append(append([]string{}, l.packages...), l.kernels...)
+	if pk && kn && len(l.metas) == 0 {
+		all := l.all()
 		if len(all) == 0 {
 			return nil
 		}
 		cmd := platform.Cmd{Name: "apt-get", Args: []string{"-y", "autoremove"}, Env: aptEnv}
-		out = append(out, autoremoveAction{cmd: cmd, action: confirm.Action{
+		return append(out, autoremoveAction{cmd: cmd, action: confirm.Action{
 			ID: idAutoremove, Kind: confirm.KindExec, Target: cmd.String(),
 			// The description lists every package: it is what the user
 			// approves, and the executor refuses if apt's list changed.
 			Description: fmt.Sprintf("Remove %d orphaned package(s) and %d old kernel package(s) chosen by apt: %s",
 				len(l.packages), len(l.kernels), strings.Join(all, ", ")),
 		}})
-	case pk && len(l.packages) > 0:
+	}
+	if pk && len(l.packages) > 0 {
 		cmd := remove(l.packages)
-		out = append(out, autoremoveAction{cmd: cmd, action: confirm.Action{
+		out = append(out, autoremoveAction{cmd: cmd, want: l.packages, action: confirm.Action{
 			ID: idPackages, Kind: confirm.KindExec, Target: cmd.String(),
 			Description: fmt.Sprintf("Remove %d orphaned package(s) listed by apt autoremove: %s",
 				len(l.packages), strings.Join(l.packages, ", ")),
 		}})
-	case kn && len(l.kernels) > 0:
+	}
+	if kn && len(l.kernels) > 0 {
 		cmd := remove(l.kernels)
-		out = append(out, autoremoveAction{cmd: cmd, action: confirm.Action{
+		out = append(out, autoremoveAction{cmd: cmd, want: l.kernels, action: confirm.Action{
 			ID: idKernels, Kind: confirm.KindExec, Target: cmd.String(),
 			Description: fmt.Sprintf("Remove %d old kernel package(s) chosen by apt: %s",
 				len(l.kernels), strings.Join(l.kernels, ", ")),
 		}})
+	}
+	if pk {
+		for _, m := range l.metas {
+			cmd := remove([]string{m})
+			out = append(out, autoremoveAction{cmd: cmd, want: []string{m}, action: confirm.Action{
+				ID: confirm.ID("clean", "packages", "meta", m), Kind: confirm.KindExec, Target: cmd.String(),
+				Description: fmt.Sprintf("Remove kernel metapackage %s (%s)", m, metaWarning),
+				OptIn:       true,
+			}})
+		}
 	}
 	return out
 }
@@ -200,8 +258,7 @@ func verifyRemoval(ctx context.Context, r platform.Runner, cmd platform.Cmd, wan
 	if err != nil {
 		return err
 	}
-	l := parseAptSimulation(string(out))
-	got := append(append([]string{}, l.packages...), l.kernels...)
+	got := parseAptSimulation(string(out)).all()
 	slices.Sort(got)
 	wantSorted := slices.Sorted(slices.Values(want))
 	if !slices.Equal(got, wantSorted) {
@@ -226,7 +283,7 @@ func (b *builder) autoremove(ctx context.Context, cats []string) (pkgs, kerns pl
 	pkgBytes, pkgErr := b.installedSize(ctx, l.packages)
 	kernBytes, kernErr := b.installedSize(ctx, l.kernels)
 
-	var actions []confirm.Action
+	var pkgActs, kernActs []confirm.Action
 	for _, ar := range autoremoveActions(l, cats) {
 		a := ar.action
 		switch a.ID {
@@ -236,16 +293,26 @@ func (b *builder) autoremove(ctx context.Context, cats []string) (pkgs, kerns pl
 			a.Bytes = pkgBytes
 		case idKernels:
 			a.Bytes = kernBytes
+		default: // a metapackage
+			a.Bytes, _ = b.installedSize(ctx, ar.want)
 		}
-		actions = append(actions, b.system(a))
+		a = b.system(a)
+		if a.ID != idKernels {
+			pkgActs = append(pkgActs, a)
+		}
+		if a.ID == idKernels || a.ID == idAutoremove {
+			kernActs = append(kernActs, a)
+		}
 	}
 
 	// Each category reports its own share of the (possibly shared) action.
-	pkgs = newPlanned(CatPackages, actions)
+	pkgs = newPlanned(CatPackages, pkgActs)
 	pkgs.summary.Bytes = pkgBytes
-	kerns = newPlanned(CatKernels, actions)
+	kerns = newPlanned(CatKernels, kernActs)
 	kerns.summary.Bytes = kernBytes
-	if len(l.packages) == 0 {
+	// The shared autoremove action is listed only under a category that
+	// has packages in it.
+	if len(l.packages) == 0 && len(l.metas) == 0 {
 		pkgs.summary = CategorySummary{Name: CatPackages, ActionIDs: []string{}}
 	}
 	if len(l.kernels) == 0 {
@@ -253,8 +320,14 @@ func (b *builder) autoremove(ctx context.Context, cats []string) (pkgs, kerns pl
 	}
 	if pkgErr != nil || kernErr != nil {
 		// On both, so it shows whichever category is selected (add dedups).
-		pkgs.warning = "packages: dpkg-query could not size every package; sizes are estimates"
-		kerns.warning = pkgs.warning
+		w := "packages: dpkg-query could not size every package; sizes are estimates"
+		pkgs.warnings = append(pkgs.warnings, w)
+		kerns.warnings = append(kerns.warnings, w)
+	}
+	if len(l.metas) > 0 && slices.Contains(cats, CatPackages) {
+		pkgs.warnings = append(pkgs.warnings, fmt.Sprintf(
+			"packages: apt would also remove kernel metapackage(s) %s: %s, so they are left out unless you pick them in the interactive picker",
+			strings.Join(l.metas, ", "), metaWarning))
 	}
 	return pkgs, kerns
 }

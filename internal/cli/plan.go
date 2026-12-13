@@ -91,8 +91,11 @@ func renderPlan(r *output.Renderer, p confirm.Plan) {
 			size = units.FormatSize(act.Bytes)
 		}
 		note := r.Status(output.LevelOK, "ready")
-		if act.Blocked != "" {
+		switch {
+		case act.Blocked != "":
 			note = r.Status(output.LevelWarn, act.Blocked)
+		case act.OptIn:
+			note = r.Status(output.LevelWarn, "opt-in: pick it in the picker")
 		}
 		rows = append(rows, []string{strconv.Itoa(i + 1), act.Description, displayTarget(act.Target), size, note})
 	}
@@ -178,13 +181,22 @@ func (h huhPrompter) Select(ctx context.Context, title string, actions []confirm
 		if act.Bytes > 0 {
 			label += " (" + units.FormatSize(act.Bytes) + ")"
 		}
-		opts = append(opts, huh.NewOption(label, act.ID).Selected(!h.startEmpty))
+		if act.OptIn {
+			label += " [opt-in]"
+		}
+		opts = append(opts, huh.NewOption(label, act.ID).Selected(h.preselected(act)))
 	}
 	var ids []string
 	form := huh.NewForm(huh.NewGroup(
 		huh.NewMultiSelect[string]().Title(title).Options(opts...).Value(&ids),
 	)).WithInput(h.in).WithOutput(h.out)
 	return ids, huhErr(form.RunWithContext(ctx))
+}
+
+// preselected reports whether an action starts picked in the multi-select.
+// Opt-in actions (e.g. kernel metapackages) always start unpicked.
+func (h huhPrompter) preselected(act confirm.Action) bool {
+	return !h.startEmpty && !act.OptIn
 }
 
 // huhErr translates huh's abort error into the confirm package's, so the

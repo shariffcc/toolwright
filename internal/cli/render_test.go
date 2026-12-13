@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/shariffcc/toolwright/internal/confirm"
 	"github.com/shariffcc/toolwright/internal/output"
 	"github.com/shariffcc/toolwright/internal/testutil"
 	"github.com/shariffcc/toolwright/internal/tools/sys"
@@ -37,4 +38,17 @@ func TestDisplayTargetShortensDockerIDs(t *testing.T) {
 	assert.Equal(t, "c0ffee00c0ff", displayTarget("sha256:"+full))
 	assert.Equal(t, "/home/you/.npm/_cacache", displayTarget("/home/you/.npm/_cacache"))
 	assert.Equal(t, "apt-get clean", displayTarget("apt-get clean"))
+}
+
+// Opt-in actions start unpicked in the picker and say so in the plan table.
+func TestOptInActionsStartUnpicked(t *testing.T) {
+	opt := confirm.Action{ID: "clean.packages.meta.linux-generic", Description: "Remove kernel metapackage linux-generic", OptIn: true}
+	plain := confirm.Action{ID: "clean.packages", Description: "Remove packages"}
+	assert.False(t, huhPrompter{}.preselected(opt))
+	assert.True(t, huhPrompter{}.preselected(plain))
+	assert.False(t, huhPrompter{startEmpty: true}.preselected(plain))
+
+	r, buf := plainRenderer()
+	renderPlan(r, confirm.Plan{Tool: "clean", Actions: []confirm.Action{plain, opt}})
+	assert.Contains(t, buf.String(), "opt-in: pick it in the picker")
 }

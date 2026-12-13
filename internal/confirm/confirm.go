@@ -46,6 +46,10 @@ type Action struct {
 	// Blocked explains why the action cannot run now (e.g. "needs sudo").
 	// Blocked actions are shown in the plan but never executed.
 	Blocked string `json:"blocked,omitempty"`
+	// OptIn actions run only when the user picks them in the interactive
+	// multi-select, where they start unselected. --yes and a yes/no prompt
+	// never run them, and they don't count in TotalBytes.
+	OptIn bool `json:"opt_in,omitempty"`
 }
 
 // Plan is a JSON-serializable list of actions.
@@ -66,10 +70,22 @@ func (p Plan) Runnable() []Action {
 	return out
 }
 
-// TotalBytes sums the estimated bytes of runnable actions.
+// Defaults returns the runnable actions that run without being picked
+// explicitly: everything except blocked and opt-in actions.
+func (p Plan) Defaults() []Action {
+	var out []Action
+	for _, a := range p.Runnable() {
+		if !a.OptIn {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// TotalBytes sums the estimated bytes of the actions that run by default.
 func (p Plan) TotalBytes() int64 {
 	var n int64
-	for _, a := range p.Runnable() {
+	for _, a := range p.Defaults() {
 		n += a.Bytes
 	}
 	return n
@@ -110,8 +126,9 @@ func (p Plan) Validate() error {
 type Prompter interface {
 	// Confirm asks a yes/no question.
 	Confirm(ctx context.Context, question string) (bool, error)
-	// Select shows a multi-select list (all pre-selected) and returns the IDs
-	// the user kept.
+	// Select shows a multi-select list and returns the IDs the user kept.
+	// Every action starts selected except OptIn ones, which start
+	// unselected.
 	Select(ctx context.Context, title string, actions []Action) ([]string, error)
 }
 
@@ -139,25 +156,34 @@ const (
 var ErrUserAborted = errors.New("aborted by user")
 
 // Decide applies the confirmation rules and returns which actions to run.
+// OptIn actions are only ever returned when picked in the multi-select.
 func Decide(ctx context.Context, p Plan, o Options) (Decision, []Action, error) {
 	if err := p.Validate(); err != nil {
 		return NothingToDo, nil, err
 	}
-	runnable := p.Runnable()
+	runnable, defaults := p.Runnable(), p.Defaults()
+	hasOptIn := len(defaults) < len(runnable)
 	switch {
 	case len(runnable) == 0:
 		return NothingToDo, nil, nil
 	case o.DryRun:
 		return DryRun, nil, nil
 	case o.Yes:
-		return Proceed, runnable, nil
+		if len(defaults) == 0 {
+			return NothingToDo, nil, nil // only opt-in actions: --yes never runs them
+		}
+		return Proceed, defaults, nil
 	case !o.Interactive || o.Prompter == nil:
+		if len(defaults) == 0 {
+			return NothingToDo, nil, nil
+		}
 		// Never prompt or hang in scripts, pipes, CI or agent sessions.
 		return NothingToDo, nil, apperr.New(apperr.CodeConfirmationRequired,
 			"confirmation required: re-run with --yes to proceed (or --dry-run to preview)")
 	}
 
-	if o.MultiSelect && len(runnable) > 1 {
+	// Opt-in actions need the picker, even for a single action.
+	if (o.MultiSelect && len(runnable) > 1) || hasOptIn {
 		ids, err := o.Prompter.Select(ctx, fmt.Sprintf("Select actions to run (%d available)", len(runnable)), runnable)
 		if err != nil {
 			return NothingToDo, nil, promptErr(err)
@@ -169,9 +195,9 @@ func Decide(ctx context.Context, p Plan, o Options) (Decision, []Action, error) 
 		return Proceed, chosen, nil
 	}
 
-	question := fmt.Sprintf("Run %d action(s)?", len(runnable))
-	if len(runnable) == 1 {
-		question = fmt.Sprintf("%s?", runnable[0].Description)
+	question := fmt.Sprintf("Run %d action(s)?", len(defaults))
+	if len(defaults) == 1 {
+		question = fmt.Sprintf("%s?", defaults[0].Description)
 	}
 	ok, err := o.Prompter.Confirm(ctx, question)
 	if err != nil {
@@ -180,7 +206,7 @@ func Decide(ctx context.Context, p Plan, o Options) (Decision, []Action, error) 
 	if !ok {
 		return NothingToDo, nil, apperr.New(apperr.CodeAborted, "aborted: nothing was changed")
 	}
-	return Proceed, runnable, nil
+	return Proceed, defaults, nil
 }
 
 func promptErr(err error) error {

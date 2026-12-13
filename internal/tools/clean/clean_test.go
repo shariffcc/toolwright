@@ -40,10 +40,11 @@ firefox 131.0     4955   latest/stable  mozilla✓    -
 
 // readOnly are the only commands Build may run.
 var readOnly = map[string]bool{
-	"apt-get -s autoremove":   true,
-	"journalctl --disk-usage": true,
-	"snap list --all":         true,
-	`dpkg-query -W -f ${Installed-Size}\n libfoo1 libbar2:amd64`:                               true,
+	"apt-get -s autoremove": true,
+	`dpkg-query -W -f ${Installed-Size}\n linux-generic-hwe-24.04`: true,
+	"journalctl --disk-usage":                                      true,
+	"snap list --all":                                              true,
+	`dpkg-query -W -f ${Installed-Size}\n libfoo1 libbar2:amd64`:   true,
 	`dpkg-query -W -f ${Installed-Size}\n linux-image-6.8.0-40-generic linux-headers-6.8.0-40`: true,
 }
 
@@ -618,7 +619,125 @@ func TestKernelDetectionNeverSelectsMetapackages(t *testing.T) {
 		"Remv linux-image-generic-hwe-24.04 [6.8.0-40.40~22.04.3]\n"
 	l := parseAptSimulation(sim)
 	assert.Equal(t, []string{"linux-image-6.8.0-40-generic"}, l.kernels)
-	assert.Equal(t, []string{"linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04"}, l.packages)
+	assert.Empty(t, l.packages)
+	assert.Equal(t, []string{"linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04"}, l.metas)
+
+	for _, m := range metas {
+		assert.True(t, isKernelMetapackage(m), m)
+	}
+	for _, p := range []string{"linux-firmware", "linux-libc-dev", "linux-base", "linux-kbuild-6.1", "linux-tools-common",
+		"linux-cloud-tools-common", "linux-sound-base", "libfoo1", "linux-image-6.8.0-40-generic"} {
+		assert.False(t, isKernelMetapackage(p), p)
+	}
+}
+
+// metaSim is aptSim plus a kernel metapackage that apt would autoremove.
+const metaSim = aptSim + "Remv linux-generic-hwe-24.04 [6.8.0-40.40~22.04.3]\n"
+
+const (
+	metaID     = "clean.packages.meta.linux-generic-hwe-24.04"
+	metaRemove = "apt-get -y -o APT::Get::AutomaticRemove=false remove linux-generic-hwe-24.04"
+	pkgRemove  = "apt-get -y -o APT::Get::AutomaticRemove=false remove libfoo1 libbar2:amd64"
+	kernRemove = "apt-get -y -o APT::Get::AutomaticRemove=false remove linux-image-6.8.0-40-generic linux-headers-6.8.0-40"
+)
+
+// metaFixture is a machine whose apt autoremove list holds a metapackage,
+// with every simulation and removal answered.
+func metaFixture(t *testing.T) *fixture {
+	f := newFixture(t, true)
+	r := f.runner.Responses
+	r["apt-get -s autoremove"] = platformtest.Response{Stdout: metaSim}
+	r[`dpkg-query -W -f ${Installed-Size}\n linux-generic-hwe-24.04`] = platformtest.Response{Stdout: "17\n"}
+	sim := func(cmd string) string { return strings.Replace(cmd, "apt-get -y", "apt-get -s", 1) }
+	r[sim(pkgRemove)] = platformtest.Response{Stdout: "Remv libfoo1 [1]\nRemv libbar2:amd64 [2]\n"}
+	r[sim(kernRemove)] = platformtest.Response{Stdout: "Remv linux-image-6.8.0-40-generic [x]\nRemv linux-headers-6.8.0-40 [x]\n"}
+	r[sim(metaRemove)] = platformtest.Response{Stdout: "Remv linux-generic-hwe-24.04 [x]\n"}
+	for _, c := range []string{pkgRemove, kernRemove, metaRemove} {
+		r[c] = platformtest.Response{}
+	}
+	return f
+}
+
+// A kernel metapackage in apt's list is planned as its own opt-in action
+// with a warning, and plain `apt-get autoremove` (which would remove it) is
+// not used.
+func TestKernelMetapackagesAreOptIn(t *testing.T) {
+	f := metaFixture(t)
+	o := Options{Only: []string{"packages", "kernels"}}
+	res, err := Build(context.Background(), f.deps, o)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"clean.packages", metaID, "clean.kernels"}, ids(res.Plan))
+	meta := action(t, res.Plan, metaID)
+	assert.True(t, meta.OptIn)
+	assert.Equal(t, metaRemove, meta.Target)
+	assert.Contains(t, meta.Description, "removing this stops kernel updates")
+	assert.Equal(t, int64(17*1024), meta.Bytes)
+	assert.False(t, action(t, res.Plan, "clean.packages").OptIn)
+	assert.NotContains(t, action(t, res.Plan, "clean.packages").Target, "linux-generic")
+	assert.Equal(t, int64(100+200+300000+80000)*1024, res.Plan.TotalBytes(), "opt-in bytes are not counted")
+	require.Len(t, res.Warnings, 1)
+	assert.Contains(t, res.Warnings[0], "linux-generic-hwe-24.04: removing this stops kernel updates")
+
+	// --only kernels never offers it.
+	res, err = Build(context.Background(), f.deps, Options{Only: []string{"kernels"}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"clean.kernels"}, ids(res.Plan))
+	f.assertUnchanged(t)
+}
+
+// --yes removes the packages and old kernels but never the metapackage.
+func TestYesNeverRemovesKernelMetapackages(t *testing.T) {
+	f := metaFixture(t)
+	o := Options{Only: []string{"packages", "kernels"}}
+	res, err := Build(context.Background(), f.deps, o)
+	require.NoError(t, err)
+
+	decision, chosen, err := confirm.Decide(context.Background(), res.Plan, confirm.Options{Yes: true})
+	require.NoError(t, err)
+	require.Equal(t, confirm.Proceed, decision)
+	results := confirm.Execute(context.Background(), chosen, Executor(f.deps, o), nil)
+	for _, r := range results {
+		assert.Equal(t, confirm.StatusDone, r.Status, r.ID+": "+r.Error)
+	}
+	calls := f.runner.Calls()
+	assert.Contains(t, calls, pkgRemove)
+	assert.Contains(t, calls, kernRemove)
+	assert.NotContains(t, calls, metaRemove)
+	assert.NotContains(t, calls, "apt-get -y autoremove")
+}
+
+// Picked explicitly in the picker, the metapackage is removed (after the
+// same apt simulation check). A replayed plan that drops the opt-in mark is
+// refused.
+func TestPickedKernelMetapackageIsRemoved(t *testing.T) {
+	f := metaFixture(t)
+	o := Options{Only: []string{"packages"}}
+	res, err := Build(context.Background(), f.deps, o)
+	require.NoError(t, err)
+	meta := action(t, res.Plan, metaID)
+
+	forged := meta
+	forged.OptIn = false
+	assert.ErrorContains(t, Executor(f.deps, o)(context.Background(), forged), "changed since the preview")
+	assert.NotContains(t, f.runner.Calls(), metaRemove)
+
+	pr := &pickPrompter{ids: []string{"clean.packages", metaID}}
+	_, chosen, err := confirm.Decide(context.Background(), res.Plan, confirm.Options{Interactive: true, Prompter: pr})
+	require.NoError(t, err)
+	require.Len(t, chosen, 2)
+	for _, r := range confirm.Execute(context.Background(), chosen, Executor(f.deps, o), nil) {
+		assert.Equal(t, confirm.StatusDone, r.Status, r.ID+": "+r.Error)
+	}
+	assert.Contains(t, f.runner.Calls(), metaRemove)
+}
+
+// pickPrompter answers the multi-select with fixed IDs.
+type pickPrompter struct{ ids []string }
+
+func (p *pickPrompter) Confirm(context.Context, string) (bool, error) { return true, nil }
+func (p *pickPrompter) Select(context.Context, string, []confirm.Action) ([]string, error) {
+	return p.ids, nil
 }
 
 // Hidden dirs below a root are tools (~/.nvm holds npm itself in a

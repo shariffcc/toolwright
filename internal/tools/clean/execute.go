@@ -54,21 +54,18 @@ func Executor(d Deps, o Options) confirm.Executor {
 		case id == idJournal:
 			return runSystem(ctx, d, a, journalCmd(o.JournalKeep))
 
-		case id == idAutoremove || id == idPackages || id == idKernels:
+		case id == idAutoremove || id == idPackages || id == idKernels || strings.HasPrefix(id, metaIDPrefix):
 			aptOnce.Do(func() { lists, listsErr = readAptLists(ctx, d.Runner) })
 			if listsErr != nil {
 				return listsErr
 			}
 			for _, ar := range autoremoveActions(lists, cats) {
 				// The description lists the packages, so comparing it
-				// catches a changed list even for plain "autoremove".
-				if ar.action.ID == id && ar.action.Description == a.Description {
-					if id != idAutoremove { // `remove <list>`: check apt removes nothing more
-						want := lists.packages
-						if id == idKernels {
-							want = lists.kernels
-						}
-						if err := verifyRemoval(ctx, d.Runner, ar.cmd, want); err != nil {
+				// catches a changed list even for plain "autoremove". An
+				// opt-in action must still be marked opt-in.
+				if ar.action.ID == id && ar.action.Description == a.Description && ar.action.OptIn == a.OptIn {
+					if ar.want != nil { // `remove <list>`: check apt removes nothing more
+						if err := verifyRemoval(ctx, d.Runner, ar.cmd, ar.want); err != nil {
 							return err
 						}
 					}
