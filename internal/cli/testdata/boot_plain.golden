@@ -1,0 +1,15 @@
+Boot took 16.422s
+  firmware:  3.12s
+  loader:    1.002s
+  kernel:    2.5s
+  userspace: 9.8s
+  target:    graphical.target after 9.7s in userspace
+
+TOOK   SLOWEST UNITS
+6.1s   NetworkManager-wait-online.service
+840ms  apt-daily.service
+
+Critical chain (@ became active, + took to start):
+graphical.target @9.7s
+  multi-user.target @9.7s
+    docker.service @7.2s +2.5s

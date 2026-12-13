@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,7 +30,10 @@ import (
 // mcpExposed is PLAN.md §5.7's read-only list, limited to the tools built so
 // far. A new command adds its name here in the step that builds it; a
 // destructive or never-exposed command must never appear.
-var mcpExposed = []string{"disk", "env", "ports", "repos", "ssl", "sys"}
+var mcpExposed = []string{"audit", "boot", "cron", "disk", "docker", "env", "ports", "proc", "repos", "service", "ssl", "sys", "updates"}
+
+// mcpNetwork are the exposed tools that use the network: --offline hides them.
+var mcpNetwork = []string{"ssl"}
 
 // neverExposed are commands PLAN.md §5.7 forbids over MCP.
 var neverExposed = []string{"kill", "clean", "pull", "prune", "hook", "config", "dupes", "save", "run", "saved", "share", "history"}
@@ -90,7 +94,13 @@ func TestMCPExposesExactlyTheReadOnlyTools(t *testing.T) {
 func TestMCPOfflineHidesNetworkTools(t *testing.T) {
 	isolate(t)
 	_, cs := connect(t, setupApp(t), true)
-	assert.ElementsMatch(t, []string{"disk", "env", "ports", "repos", "sys"}, toolNames(t, cs))
+	var offline []string
+	for _, name := range mcpExposed {
+		if !slices.Contains(mcpNetwork, name) {
+			offline = append(offline, name)
+		}
+	}
+	assert.ElementsMatch(t, offline, toolNames(t, cs))
 }
 
 func TestMCPInputsLeaveOutWriteFlags(t *testing.T) {
@@ -392,4 +402,28 @@ func TestMCPInstallCommand(t *testing.T) {
 	assert.Equal(t, apperr.ExitUsage, code)
 	code, _, _ = run(t, "mcp", "extra-arg")
 	assert.Equal(t, apperr.ExitUsage, code)
+}
+
+// Exit-3 commands report a failed check over MCP too: ok false, isError
+// true (callTool checks that), error code check_failed, data still there.
+func TestMCPFailedChecksAreErrors(t *testing.T) {
+	isolate(t)
+	a := setupApp(t)
+	a.fs, a.runner = testutil.BootedFS(t), serviceFixtureRunner(t)
+	_, cs := connect(t, a, true)
+	for _, args := range []map[string]any{{}, {"name": "twfail.service"}} {
+		env := callTool(t, cs, "service", args)
+		assert.False(t, env.OK, args)
+		require.NotNil(t, env.Error, args)
+		assert.Equal(t, apperr.CodeCheckFailed, env.Error.Code, args)
+		assert.NotNil(t, env.Data, args)
+	}
+
+	a = setupApp(t)
+	a.fs, a.runner = updatesRoot(t), aptRunner(t, string(testutil.Fixture(t, "apt/ubuntu-24.04/dist-upgrade-sim.txt")))
+	_, cs = connect(t, a, true)
+	env := callTool(t, cs, "updates", nil)
+	assert.False(t, env.OK)
+	require.NotNil(t, env.Error)
+	assert.Equal(t, apperr.CodeCheckFailed, env.Error.Code)
 }

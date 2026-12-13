@@ -56,9 +56,16 @@ Where only the `toolwright` name is installed (because another `tw` exists),
 | `repos` | `tw repos [dir...]` (status only) | `dirs`, `dirty`, `depth` |
 | `env` | `tw env [dir]` (check only) | `dir`, `hook` |
 | `ssl` | `tw ssl <domain...>` (network) | `domains`, `warn_days`, `timeout_seconds` (at most 60) |
+| `boot` | `tw boot` | `top` |
+| `audit` | `tw audit` | `since`, `tool`, `caller`, `limit` |
+| `proc` | `tw proc [query]` | `query`, `sort`, `top`, `all` |
+| `service` | `tw service [name]` | `name`, `user`, `all` |
+| `cron` | `tw cron` | none |
+| `updates` | `tw updates` | none |
+| `docker` | `tw docker` | none |
 
-More tools arrive with the v1.1 commands that are still being built
-(`docker`, `service`, `logs`, `cron`, `proc`, `net`, `dns`, `http`…).
+More tools arrive with later releases: `logs`, `net`, `dns`, `http` and
+`ssh` in v1.2, `snapshot` in v1.3.
 
 Each tool accepts only the options above. Options that write, run
 something or never end are left out: `repos` has no `fetch` (it would run
@@ -76,7 +83,7 @@ yourself: only point tw at repositories you would run git in.
 
 **Never exposed:** anything that kills, deletes, writes or runs: `ports
 kill`, `clean`, `disk` delete, `repos pull`, `env hook install`, `config`,
-and from v1.1 `proc kill`, `repos prune`, `dupes`, `snapshot` create and
+and, as they arrive, `proc kill`, `repos prune`, `dupes`, `snapshot` create and
 remove, `save`/`run`/`saved`, `share`, and `history` (it can hold secrets).
 
 ## Results

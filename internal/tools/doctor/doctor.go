@@ -71,9 +71,12 @@ type optionalTool struct {
 
 var optionalTools = []optionalTool{
 	{"git", "tw repos, tw env", "sudo apt install git"},
-	{"apt-get", "tw clean (apt cache, autoremove)", ""},
-	{"journalctl", "tw clean (journal vacuum)", ""},
+	{"apt-get", "tw clean (apt cache, autoremove), tw updates", ""},
+	{"journalctl", "tw clean (journal vacuum), tw service (log lines)", ""},
+	{"systemctl", "tw service, tw cron (timers)", ""},
+	{"crontab", "tw cron (your crontab)", ""},
 	{"snap", "tw disk / tw clean (old snap revisions)", ""},
+	{"systemd-analyze", "tw boot", ""},
 }
 
 // Run performs all checks.

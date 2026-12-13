@@ -1,0 +1,9 @@
+3 update(s) pending, 1 security
+  lists updated: 3h ago
+  held:          docker-ce
+  phasing:       1 deferred by Ubuntu's phased rollout
+  reboot:        required (linux-base)
+PACKAGE                       INSTALLED             NEW                             FROM
+tar                           1.35+dfsg-3ubuntu0.4  1.35+dfsg-3ubuntu0.5  security  noble-security
+curl                          8.5.0-2ubuntu10.5     8.5.0-2ubuntu10.6               noble-updates
+linux-image-6.8.0-50-generic  (new)                 6.8.0-50.51                     noble-updates

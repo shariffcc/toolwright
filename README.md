@@ -75,6 +75,13 @@ Then run `tw` to see every command. Shell completion for bash, zsh and fish: see
 | [`tw repos [dir]`](docs/repos.md) | Status of all your git repos; `tw repos pull` updates the clean ones |
 | [`tw env [dir]`](docs/env.md) | Check `.env` against `.env.example`, and catch secrets before you commit |
 | [`tw ssl <domain>`](docs/ssl.md) | Certificate expiry, issuer, chain and TLS version |
+| [`tw proc [query]`](docs/proc.md) | Top processes by CPU (measured now, not since start) or memory, with a fuzzy filter |
+| [`tw service [name]`](docs/service.md) | Failed and crash-looping services; one service with its last log lines |
+| [`tw cron`](docs/cron.md) | Every crontab job and systemd timer in plain English, with its next run |
+| [`tw updates`](docs/updates.md) | Pending apt updates, security first, and whether a reboot is needed; offline |
+| [`tw docker`](docs/docker.md) | Containers with health, restarts, CPU and memory; images, volumes and Docker's disk use |
+| [`tw boot`](docs/boot.md) | Why startup is slow: boot phases, slowest units, critical chain |
+| [`tw audit`](docs/audit.md) | What tw changed and what AI agents asked over MCP, from the audit log |
 | [`tw mcp`](docs/mcp.md) | Let AI agents (Claude Code and other MCP clients) inspect this machine with read-only tools |
 | [`tw doctor`](docs/doctor.md) | Check your setup and suggest fixes |
 | [`tw config`](docs/config.md) | Create, show or edit the config file (optional) |
@@ -103,7 +110,7 @@ Estimated space freed: 1.7 GiB
 ```
 
 <details>
-<summary>More examples: sys, disk, repos, env, ssl, doctor, config, completion, version</summary>
+<summary>More examples: sys, disk, repos, env, ssl, proc, service, cron, updates, docker, boot, audit, doctor, config, completion, version</summary>
 
 ```console
 $ tw sys
@@ -168,6 +175,81 @@ DOMAIN           STATUS    DAYS  EXPIRES     ISSUER      TLS
 example.com      ok        73    2027-02-22  Example CA  TLS 1.3
 old.example.com  expiring  5     2027-02-22  Example CA  TLS 1.2
 tw: 1 of 2 certificate(s) need attention
+```
+
+```console
+$ tw proc --top 3
+PID   USER      CPU%   RSS        MEM%  AGE  COMMAND
+4242  you       187.4  812.0 MiB  5.1%  3h   node /home/you/projects/api/node_modules/.bin/next dev --port 3000 --…
+911   postgres  2.0    64.0 MiB   0.4%  2d   postgres: checkpointer
+77    root      0.5    0 B        0.0%  2d   [kswapd0]
+```
+
+```console
+$ tw service
+SERVICE         STATE                    RESTARTS  MEMORY    DESCRIPTION
+backup.service  failed/failed            0         -         Nightly backup
+worker.service  activating/auto-restart  7         48.0 MiB  Queue worker
+· 42 system services: 1 failed, 1 restarting
+tw: 1 failed service(s)
+```
+
+```console
+$ tw cron
+NEXT              SCHEDULE                        COMMAND               USER  SOURCE
+14:05             Every 5 minutes                 echo hi               you   crontab -l:1
+tomorrow 06:25    Every day at 06:25              /etc/cron.daily/dpkg  root  /etc/cron.daily/dpkg (/etc/crontab:19)
+2027-01-01 00:00  On day 1 of the month at 00:00  logrotate.service     -     logrotate.timer
+```
+
+```console
+$ tw updates
+2 update(s) pending, 1 security
+  lists updated: 3h ago
+PACKAGE  INSTALLED             NEW                             FROM
+tar      1.35+dfsg-3ubuntu0.4  1.35+dfsg-3ubuntu0.5  security  noble-security
+curl     8.5.0-2ubuntu10.5     8.5.0-2ubuntu10.6               noble-updates
+tw: 1 security update(s) pending
+```
+
+```console
+$ tw docker
+3 container(s), 2 running, 1 with problems
+NAME     IMAGE       STATE                RESTARTS  CPU%  MEM        LOG       PORTS
+api      app:latest  running (unhealthy)  0         87.5  300.0 MiB  -         -
+web      nginx:1.27  running (healthy)    0         1.5   20.0 MiB   48.0 MiB  8080->80/tcp
+migrate  app:latest  exited (0)           0         -     -          -         -
+
+  images:   12 (3 dangling, 450.0 MiB)
+  volumes:  5 (2 unused, 1.2 GiB)
+  disk:     images 5.0 GiB, containers 12.0 MiB, volumes 2.0 GiB, build cache 800.0 MiB
+```
+
+```console
+$ tw boot --top 2
+Boot took 16.422s
+  firmware:  3.12s
+  loader:    1.002s
+  kernel:    2.5s
+  userspace: 9.8s
+  target:    graphical.target after 9.7s in userspace
+
+TOOK   SLOWEST UNITS
+6.1s   NetworkManager-wait-online.service
+840ms  apt-daily.service
+
+Critical chain (@ became active, + took to start):
+graphical.target @9.7s
+  multi-user.target @9.7s
+    docker.service @7.2s +2.5s
+```
+
+```console
+$ tw audit --since 1d
+TIME                 CALLER  TOOL   ACTION                               RESULT                USER
+2026-12-13 09:30:00  cli     clean  clean.apt-cache apt-get clean        done                  you (sudo)
+2026-12-13 09:31:00  cli     ports  ports.kill.pid-4242 node (pid 4242)  failed                you
+2026-12-13 09:32:00  mcp     ssl    mcp.ssl                              error (check_failed)  you
 ```
 
 ```console

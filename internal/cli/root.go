@@ -64,19 +64,24 @@ type app struct {
 // Execute runs the CLI with the given arguments and returns the exit code.
 // main() is a thin wrapper around this so tests can call it directly.
 func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	a := &app{
+	return execute(ctx, &app{
 		stdin: stdin, stdout: stdout, stderr: stderr,
 		tool:   "tw",
 		log:    slog.New(slog.DiscardHandler),
 		fs:     platform.OSFS{},
 		runner: platform.ExecRunner{},
 		getenv: os.Getenv,
-	}
+	}, args)
+}
+
+// execute runs the command tree on a prepared app. Tests call it with a
+// fake runner and filesystem to drive commands built on systemd or apt.
+func execute(ctx context.Context, a *app, args []string) int {
 	root := newRootCmd(a)
 	root.SetArgs(args)
-	root.SetIn(stdin)
-	root.SetOut(stdout)
-	root.SetErr(stderr)
+	root.SetIn(a.stdin)
+	root.SetOut(a.stdout)
+	root.SetErr(a.stderr)
 
 	err := root.ExecuteContext(ctx)
 	if err != nil {
@@ -145,6 +150,13 @@ func newRootCmd(a *app) *cobra.Command {
 		newEnvCmd(a),
 		newDiskCmd(a),
 		newCleanCmd(a),
+		newBootCmd(a),
+		newAuditCmd(a),
+		newProcCmd(a),
+		newServiceCmd(a),
+		newCronCmd(a),
+		newUpdatesCmd(a),
+		newDockerCmd(a),
 		newMCPCmd(a),
 	)
 	return root

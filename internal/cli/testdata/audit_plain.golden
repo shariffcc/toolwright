@@ -1,0 +1,4 @@
+TIME                 CALLER  TOOL   ACTION                               RESULT                USER
+2026-12-13 09:30:00  cli     clean  clean.apt-cache apt-get clean        done                  you (sudo)
+2026-12-13 09:31:00  cli     ports  ports.kill.pid-4242 node (pid 4242)  failed                you
+2026-12-13 09:32:00  mcp     ssl    mcp.ssl                              error (check_failed)  you

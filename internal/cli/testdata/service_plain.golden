@@ -1,0 +1,14 @@
+SERVICE         STATE                    RESTARTS  MEMORY    DESCRIPTION
+backup.service  failed/failed            0         -         Nightly backup
+worker.service  activating/auto-restart  7         48.0 MiB  Queue worker
+
+backup.service
+  description: Nightly backup
+  state:       failed/failed
+  result:      exit-code
+  since:       2026-12-13 03:00:05
+  restarts:    0
+  memory:      -
+
+2026-12-13 03:00:04  Starting backup...
+2026-12-13 03:00:05  rsync: connection refused

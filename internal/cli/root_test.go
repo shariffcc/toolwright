@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
+	"os"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 
 	"github.com/shariffcc/toolwright/internal/apperr"
 	"github.com/shariffcc/toolwright/internal/brand"
+	"github.com/shariffcc/toolwright/internal/platform"
 )
 
 // run executes the CLI in-process with buffers instead of the real terminal.
@@ -19,6 +22,20 @@ func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper() // makes failures point at the caller's line, not this helper
 	var out, errOut bytes.Buffer
 	code = Execute(context.Background(), args, strings.NewReader(""), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// runFake executes the CLI with a fake runner and filesystem root, for
+// commands that call systemctl, apt-get or read /proc.
+func runFake(t *testing.T, fs platform.FS, runner platform.Runner, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	a := &app{
+		stdin: strings.NewReader(""), stdout: &out, stderr: &errOut,
+		tool: "tw", log: slog.New(slog.DiscardHandler),
+		fs: fs, runner: runner, getenv: os.Getenv,
+	}
+	code = execute(context.Background(), a, args)
 	return code, out.String(), errOut.String()
 }
 

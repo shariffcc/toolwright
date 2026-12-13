@@ -17,9 +17,11 @@ import (
 	"github.com/shariffcc/toolwright/internal/config"
 	"github.com/shariffcc/toolwright/internal/mcpserver"
 	"github.com/shariffcc/toolwright/internal/output"
+	"github.com/shariffcc/toolwright/internal/tools/boot"
 	"github.com/shariffcc/toolwright/internal/tools/disk"
 	"github.com/shariffcc/toolwright/internal/tools/env"
 	"github.com/shariffcc/toolwright/internal/tools/ports"
+	"github.com/shariffcc/toolwright/internal/tools/proc"
 	"github.com/shariffcc/toolwright/internal/tools/ssl"
 	"github.com/shariffcc/toolwright/internal/tools/sys"
 	"github.com/shariffcc/toolwright/internal/version"
@@ -183,12 +185,127 @@ func (a *app) newMCPServer(cfg config.Config, offline bool) *mcpserver.Server {
 		return mcpserver.Outcome{Data: report, Err: sslCheckErr(report)}
 	})
 
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "boot",
+		Description: "Why startup is slow: time of each boot phase (firmware, loader, kernel, userspace), " +
+			"the slowest units (systemd-analyze blame) and the critical chain to the default target.",
+	}, func(ctx context.Context, in bootInput) mcpserver.Outcome {
+		top := in.Top
+		if top == 0 {
+			top = boot.DefaultTop
+		}
+		rep, warnings, err := t.bootReport(ctx, top)
+		return mcpserver.Outcome{Data: rep, Warnings: warnings, Err: err}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "audit",
+		Description: "tw's audit log: every destructive action (clean, kill, pull, ...) and every MCP tool " +
+			"call, with time, caller (cli or mcp), tool, action, target, result and redacted arguments. Most recent last.",
+	}, func(_ context.Context, in auditInput) mcpserver.Outcome {
+		limit := in.Limit
+		if limit == 0 {
+			limit = audit.DefaultLimit
+		}
+		log, warnings, err := t.readAudit(auditFlags{since: in.Since, tool: in.Tool, caller: in.Caller, limit: limit})
+		return mcpserver.Outcome{Data: log, Warnings: warnings, Err: err}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "proc",
+		Description: "Top processes by CPU (measured over half a second; 100 = one full CPU) or memory: PID, user, " +
+			"CPU%, RSS, MEM%, start time and command line. query filters by name and command line (fuzzy, best matches first).",
+	}, func(ctx context.Context, in procInput) mcpserver.Outcome {
+		f := procFlags{sort: in.Sort, top: in.Top, all: in.All}
+		if f.sort == "" {
+			f.sort = proc.SortCPU
+		}
+		if f.top == 0 {
+			f.top = proc.DefaultTop
+		}
+		rep, err := t.procReport(ctx, in.Query, f)
+		return mcpserver.Outcome{Data: rep, Err: err}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "service",
+		Description: "systemd services that need attention: failed, waiting to restart, or restarted more than 3 times " +
+			"(all: every service). With name: that service's state, restart count, memory and last 10 log lines. " +
+			"user: the user's own services instead of the system's.",
+	}, func(ctx context.Context, in serviceInput) mcpserver.Outcome {
+		if in.Name != "" {
+			det, warnings, err := t.serviceDetail(ctx, in.Name, in.User)
+			if err == nil {
+				err = serviceDetailCheckErr(det)
+			}
+			return mcpserver.Outcome{Data: det, Warnings: warnings, Err: err}
+		}
+		rep, warnings, err := t.serviceList(ctx, serviceFlags{user: in.User, all: in.All})
+		if err == nil {
+			err = serviceListCheckErr(rep)
+		}
+		return mcpserver.Outcome{Data: rep, Warnings: warnings, Err: err}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "cron",
+		Description: "Every scheduled job: crontabs (the user's; every user's when run as root), /etc/crontab, " +
+			"/etc/cron.d, the cron.daily-style folders and systemd timers, with the schedule in plain English, " +
+			"the raw expression, the next run, command, user and source file:line.",
+	}, func(ctx context.Context, _ struct{}) mcpserver.Outcome {
+		rep, warnings := t.cronReport(ctx)
+		return mcpserver.Outcome{Data: rep, Warnings: warnings}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "updates",
+		Description: "Pending apt package updates from apt's simulation (never runs apt update; lists_updated says how " +
+			"fresh apt's lists are): each package with installed and new version, origin suites and a security flag; " +
+			"held packages, Ubuntu phased updates, removals, and whether a reboot is required.",
+	}, func(ctx context.Context, _ struct{}) mcpserver.Outcome {
+		rep, warnings, err := t.updatesReport(ctx)
+		if err == nil {
+			err = updatesCheckErr(rep)
+		}
+		return mcpserver.Outcome{Data: rep, Warnings: warnings, Err: err}
+	})
+
+	mcpserver.Add(srv, mcpserver.Spec{
+		Name: "docker",
+		Description: "Local Docker containers (all, problems first: unhealthy, restarting, crashed or OOM-killed) with " +
+			"health, restart count, exit code, published ports, CPU% (100 = one CPU) and memory for running ones and " +
+			"log file size; image, volume and network counts, dangling and unused, and disk use by category.",
+	}, func(ctx context.Context, _ struct{}) mcpserver.Outcome {
+		rep, warnings, err := t.dockerReport(ctx)
+		return mcpserver.Outcome{Data: rep, Warnings: warnings, Err: err}
+	})
+
 	return srv
 }
 
 // Tool inputs. Every field is optional (omitempty); the jsonschema tag is
 // the description an agent sees.
 type (
+	auditInput struct {
+		Since  string `json:"since,omitempty" jsonschema:"only entries newer than this, e.g. 1h, 1d, 2w"`
+		Tool   string `json:"tool,omitempty" jsonschema:"only this tool, e.g. clean or ports"`
+		Caller string `json:"caller,omitempty" jsonschema:"only entries from cli or mcp"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"at most this many of the most recent entries (default 50)"`
+	}
+	bootInput struct {
+		Top int `json:"top,omitempty" jsonschema:"how many of the slowest units to show (default 10)"`
+	}
+	procInput struct {
+		Query string `json:"query,omitempty" jsonschema:"filter by process name or command line (fuzzy)"`
+		Sort  string `json:"sort,omitempty" jsonschema:"cpu (default) or mem"`
+		Top   int    `json:"top,omitempty" jsonschema:"how many processes (default 15)"`
+		All   bool   `json:"all,omitempty" jsonschema:"every matching process, no top limit"`
+	}
+	serviceInput struct {
+		Name string `json:"name,omitempty" jsonschema:"one service, e.g. nginx.service; empty lists services"`
+		User bool   `json:"user,omitempty" jsonschema:"the user's services (systemctl --user) instead of the system's"`
+		All  bool   `json:"all,omitempty" jsonschema:"list every service, not only those with problems (ignored with name)"`
+	}
 	portsInput struct {
 		Port int  `json:"port,omitempty" jsonschema:"only sockets on this port (1-65535)"`
 		All  bool `json:"all,omitempty" jsonschema:"include established and other non-listening sockets"`

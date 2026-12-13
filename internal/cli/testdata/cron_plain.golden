@@ -1,0 +1,6 @@
+NEXT              SCHEDULE                        COMMAND                                             USER  SOURCE
+14:05             Every 5 minutes                 echo hi                                             you   crontab -l:1
+tomorrow 06:25    Every day at 06:25              /etc/cron.daily/dpkg                                root  /etc/cron.daily/dpkg (/etc/crontab:19)
+2026-12-20 03:30  Every Sunday at 03:30           test -e /run/systemd/system || SERVICE_MODE=1 /us…  root  /etc/cron.d/e2scrub_all:1
+2027-01-01 00:00  On day 1 of the month at 00:00  logrotate.service                                   -     logrotate.timer
+-                 Every Monday at 00:00           fstrim.service                                      -     fstrim.timer

@@ -1,0 +1,11 @@
+4 container(s), 2 running, 2 with problems
+NAME     IMAGE       STATE                RESTARTS  CPU%  MEM        LOG         PORTS
+api      app:latest  running (unhealthy)  0         87.5  300.0 MiB  -           -
+worker   app:latest  restarting           12        -     -          needs sudo  -
+web      nginx:1.27  running (healthy)    0         1.5   20.0 MiB   48.0 MiB    8080->80/tcp, 127.0.0.1:9000->9000/tcp
+migrate  app:latest  exited (0)           0         -     -          -           -
+
+  images:   12 (3 dangling, 450.0 MiB)
+  volumes:  5 (2 unused, 1.2 GiB)
+  networks: app_default, bridge, host, none
+  disk:     images 5.0 GiB, containers 12.0 MiB, volumes 2.0 GiB, build cache 800.0 MiB
