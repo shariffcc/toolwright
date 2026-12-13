@@ -1,0 +1,46 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl show -p Id,Unit,TimersCalendar,TimersMonotonic,NextElapseUSecRealtime,LastTriggerUSec --no-pager -- <every timer from list-units --type=timer --all>
+# exit: 0
+Unit=apt-daily-upgrade.service
+TimersCalendar={ OnCalendar=*-*-* 06:00:00 ; next_elapse=Mon 2026-12-14 06:00:00 UTC }
+NextElapseUSecRealtime=Mon 2026-12-14 06:25:11 UTC
+LastTriggerUSec=
+Id=apt-daily-upgrade.timer
+
+Unit=apt-daily.service
+TimersCalendar={ OnCalendar=*-*-* 06,18:00:00 ; next_elapse=Sun 2026-12-13 18:00:00 UTC }
+NextElapseUSecRealtime=Mon 2026-12-14 01:23:04 UTC
+LastTriggerUSec=
+Id=apt-daily.timer
+
+Unit=dpkg-db-backup.service
+TimersCalendar={ OnCalendar=*-*-* 00:00:00 ; next_elapse=Mon 2026-12-14 00:00:00 UTC }
+NextElapseUSecRealtime=Mon 2026-12-14 00:00:00 UTC
+LastTriggerUSec=
+Id=dpkg-db-backup.timer
+
+Unit=e2scrub_all.service
+TimersCalendar={ OnCalendar=Sun *-*-* 03:10:00 ; next_elapse=Sun 2026-12-20 03:10:00 UTC }
+NextElapseUSecRealtime=Sun 2026-12-20 03:10:46 UTC
+LastTriggerUSec=
+Id=e2scrub_all.timer
+
+Unit=fstrim.service
+TimersCalendar={ OnCalendar=Mon *-*-* 00:00:00 ; next_elapse=(null) }
+NextElapseUSecRealtime=
+LastTriggerUSec=
+Id=fstrim.timer
+
+Unit=motd-news.service
+TimersMonotonic={ OnStartupUSec=1min ; next_elapse=9h 18min 26.619880s }
+TimersCalendar={ OnCalendar=*-*-* 00,12:00:00 ; next_elapse=Mon 2026-12-14 00:00:00 UTC }
+NextElapseUSecRealtime=Mon 2026-12-14 04:35:33 UTC
+LastTriggerUSec=
+Id=motd-news.timer
+
+Unit=systemd-tmpfiles-clean.service
+TimersMonotonic={ OnUnitActiveUSec=1d ; next_elapse=0 }
+TimersMonotonic={ OnBootUSec=15min ; next_elapse=9h 32min 26.619880s }
+NextElapseUSecRealtime=
+LastTriggerUSec=
+Id=systemd-tmpfiles-clean.timer

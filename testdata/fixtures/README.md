@@ -21,7 +21,16 @@ sees the data, so the output's own `#` lines (crontab comments) stay.
   cron openssh-server openssh-client sshpass procps` installed.
   A user `tester` (linger on), a unit `twfail.service` that always fails, and
   a few failed ssh logins (wrong password, unknown user) were set up first.
+  A second capture for v1.1 Phase 2 (same images and setup, plus a unit
+  `twloop.service` with `Restart=always`, and a crontab for `tester`) added
+  the multi-unit `systemctl show` files (`show-multi`, `show-all-services`,
+  `timers-show`), `--machine=tester@.host` user-manager output,
+  `journal-unit-json`, and `cron/*/cron-d-files.txt` and
+  `cron-spool-tester.txt` (`split.py --phase2` writes only those).
 - `docker/`: the host's dockerd (29.1.3, API 1.52) and a `debian:12`
-  container running a busy loop.
+  container running a busy loop (the stats files). `system-df.json` is
+  from a throwaway `docker:dind` daemon (29.10.2, API 1.57; `--rm`, no
+  host mounts, `--privileged` because dind needs it) with a few busybox
+  containers, images and volumes of its own, never the host's daemon.
 
 The commands are in `scripts/capture-fixtures/inside.sh` and `extra.sh`.

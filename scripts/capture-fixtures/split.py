@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Split fact-check output into testdata/fixtures files.
 
-Usage: split.py <capture dir> <fixtures dir>
+Usage: split.py [--phase2] <capture dir> <fixtures dir>
+
+--phase2 writes only the labels added for v1.1 phase 2 (see PHASE2).
 
 <capture dir> holds run.sh's out-<image>.txt files and extra.sh's
 stats-one-shot.json / stats-stream-false.json. Each fixture gets a 3-line
@@ -47,7 +49,21 @@ CMDS = {
     "crontab-l-user": ("cron", 'crontab -l  (user crontab "*/5 * * * * echo hi")'),
     "dist-upgrade-sim": ("apt", "apt-get -s dist-upgrade  (right after apt-get update)"),
     "showhold": ("apt", "apt-mark showhold  (after apt-mark hold cron)"),
+    # v1.1 phase 2 (second capture, same day)
+    "show-multi": ("systemd", "systemctl show -p Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp --no-pager -- cron.service twfail.service twloop.service nosuchunit.service  (twloop.service: ExecStart=/bin/false, Restart=always, RestartSec=30s)"),
+    "show-all-services": ("systemd", "systemctl show -p Id,NRestarts,ActiveState,SubState,LoadState --no-pager -- <every service from list-units --all>"),
+    "user-units-machine-json": ("systemd", "systemctl --user --machine=tester@.host list-units --type=service --all --output=json --no-pager  (as root, tester has linger)"),
+    "user-show-machine": ("systemd", "systemctl --user --machine=tester@.host show -p Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp --no-pager -- dbus.service"),
+    "journal-unit-json": ("systemd", "journalctl --no-pager --quiet --output=json --unit=twloop.service --lines=10"),
+    "timers-show": ("systemd", "systemctl show -p Id,Unit,TimersCalendar,TimersMonotonic,NextElapseUSecRealtime,LastTriggerUSec --no-pager -- <every timer from list-units --type=timer --all>"),
+    "cron-d-files": ("cron", 'for f in /etc/cron.d/*; do echo "## $f"; cat "$f"; done'),
+    "cron-spool-tester": ("cron", "cat /var/spool/cron/crontabs/tester  (as root; installed with crontab -)"),
 }
+
+# Labels of the second capture: split.py --phase2 writes only these, so the
+# fixtures of the first capture stay as they were.
+PHASE2 = ["show-multi", "show-all-services", "user-units-machine-json", "user-show-machine",
+          "journal-unit-json", "timers-show", "cron-d-files", "cron-spool-tester"]
 
 # extra.sh output file -> (fixture name, query string shown in the header)
 STATS = [
@@ -88,7 +104,7 @@ def write(path, header, body):
         f.write(header + body)
 
 
-def main(src, dst):
+def main(src, dst, only=None):
     for img in IMAGES:
         with open(os.path.join(src, f"out-{img}.txt")) as f:
             txt = f.read()
@@ -97,12 +113,16 @@ def main(src, dst):
         sysv = secs["systemd-version"][1].splitlines()[0]
         image = img.replace("-", ":", 1)
         for label, (topic, cmd) in CMDS.items():
+            if only is not None and label not in only:
+                continue
             rc, out = secs[label]
             ext = ".json" if label.endswith("json") else ".txt"
             header = (f"# image: {image} ({osr['PRETTY_NAME']}; {sysv}), captured {CAPTURED}\n"
                       f"# command: {cmd}\n# exit: {rc}\n")
             write(os.path.join(dst, topic, img, label + ext), header, scrub_journal(out))
 
+    if only is not None:
+        return
     for src_name, name, query in STATS:
         with open(os.path.join(src, src_name)) as f:
             body = f.read()
@@ -113,6 +133,10 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    only = None
+    if args and args[0] == "--phase2":
+        only, args = PHASE2, args[1:]
+    if len(args) != 2:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(args[0], args[1], only)

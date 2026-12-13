@@ -1,0 +1,14 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl --user --machine=tester@.host show -p Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp --no-pager -- dbus.service
+# exit: 0
+MainPID=1127
+Result=success
+NRestarts=0
+MemoryCurrent=790528
+Id=dbus.service
+Description=D-Bus User Message Bus
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Sun 2026-12-13 13:56:01 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:56:01 UTC

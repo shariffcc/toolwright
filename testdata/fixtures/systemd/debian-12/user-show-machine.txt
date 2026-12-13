@@ -1,0 +1,14 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl --user --machine=tester@.host show -p Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp --no-pager -- dbus.service
+# exit: 0
+MainPID=1247
+Result=success
+NRestarts=0
+MemoryCurrent=806912
+Id=dbus.service
+Description=D-Bus User Message Bus
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Sun 2026-12-13 13:55:40 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:55:40 UTC

@@ -1,0 +1,50 @@
+# image: ubuntu:24.04 (Ubuntu 24.04.5 LTS; systemd 255 (255.4-1ubuntu8.19)), captured 2026-12-13
+# command: systemctl show -p Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp --no-pager -- cron.service twfail.service twloop.service nosuchunit.service  (twloop.service: ExecStart=/bin/false, Restart=always, RestartSec=30s)
+# exit: 0
+MainPID=1024
+Result=success
+NRestarts=0
+MemoryCurrent=356352
+Id=cron.service
+Description=Regular background program processing daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Sun 2026-12-13 13:55:56 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:55:56 UTC
+
+MainPID=0
+Result=exit-code
+NRestarts=0
+MemoryCurrent=[not set]
+Id=twfail.service
+Description=tw fact check: always fails
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Sun 2026-12-13 13:55:58 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:55:58 UTC
+
+MainPID=0
+Result=exit-code
+NRestarts=0
+MemoryCurrent=[not set]
+Id=twloop.service
+Description=tw fact check: restarts forever
+LoadState=loaded
+ActiveState=activating
+SubState=auto-restart
+StateChangeTimestamp=Sun 2026-12-13 13:56:18 UTC
+ActiveEnterTimestamp=Sun 2026-12-13 13:56:18 UTC
+
+MainPID=0
+Result=success
+NRestarts=0
+MemoryCurrent=[not set]
+Id=nosuchunit.service
+Description=nosuchunit.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+StateChangeTimestamp=
+ActiveEnterTimestamp=

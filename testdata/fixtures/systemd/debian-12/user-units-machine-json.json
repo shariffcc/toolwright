@@ -1,0 +1,4 @@
+# image: debian:12 (Debian GNU/Linux 12 (bookworm); systemd 252 (252.39-1~deb12u2)), captured 2026-12-13
+# command: systemctl --user --machine=tester@.host list-units --type=service --all --output=json --no-pager  (as root, tester has linger)
+# exit: 0
+[{"unit":"dbus.service","load":"loaded","active":"active","sub":"running","description":"D-Bus User Message Bus"}]

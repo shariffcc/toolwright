@@ -94,3 +94,51 @@ sec showhold apt-mark showhold
 sec reboot-required sh_ 'ls -l /run/reboot-required* /var/run/reboot-required* 2>&1; ls -ld /var/run'
 sec notify-reboot sh_ 'ls -l /usr/share/update-notifier/notify-reboot-required 2>&1; dpkg -S update-notifier 2>&1 | head -3'
 sec phasing-config sh_ 'apt-config dump | grep -i phas; apt-get -s -o Debug::Phasing=1 dist-upgrade 2>&1 | grep -i phas | head'
+
+# ===== v1.1 phase 2: service, cron, updates =====
+# A unit that keeps restarting: fails at once, restarts after 30 s, so it is
+# caught between restarts ("auto-restart").
+cat > /etc/systemd/system/twloop.service <<'EOF'
+[Unit]
+Description=tw fact check: restarts forever
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/bin/false
+Restart=always
+RestartSec=30s
+EOF
+systemctl daemon-reload
+systemctl start twloop.service
+sleep 3
+SHOWP=Id,Description,LoadState,ActiveState,SubState,Result,NRestarts,MainPID,MemoryCurrent,ActiveEnterTimestamp,StateChangeTimestamp
+
+# --- service ---
+sec show-multi systemctl show -p "$SHOWP" --no-pager -- cron.service twfail.service twloop.service nosuchunit.service
+sec show-twloop systemctl show -p "$SHOWP" --no-pager -- twloop.service
+sec list-units-loop-json sh_ 'systemctl list-units --type=service --all --output=json --no-pager | tr "}" "\n" | grep twloop'
+sec show-all-services sh_ 'systemctl show -p Id,NRestarts,ActiveState,SubState,LoadState --no-pager -- $(systemctl list-units --type=service --all --plain --no-legend --no-pager | awk "{print \$1}")'
+sec user-units-machine-json systemctl --user --machine=tester@.host list-units --type=service --all --output=json --no-pager
+sec user-show-machine systemctl --user --machine=tester@.host show -p "$SHOWP" --no-pager -- dbus.service
+sec journal-unit-json journalctl --no-pager --quiet --output=json --unit=twloop.service --lines=10
+sec as-user-list-units su tester -c 'systemctl list-units --type=service --state=failed --output=json --no-pager; echo "rc=$?"'
+
+# --- cron sources ---
+sec timers-show sh_ 'systemctl show -p Id,Unit,TimersCalendar,TimersMonotonic,NextElapseUSecRealtime,LastTriggerUSec --no-pager -- $(systemctl list-units --type=timer --all --plain --no-legend --no-pager | awk "{print \$1}")'
+sec cron-dirs sh_ 'ls -la /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly 2>&1'
+sec cron-d-files sh_ 'for f in /etc/cron.d/*; do echo "## $f"; cat "$f"; done'
+sec cron-spool-list sh_ 'ls -la /var/spool/cron/crontabs/'
+sec cron-spool-tester cat /var/spool/cron/crontabs/tester
+sec run-parts-names sh_ 'mkdir -p /tmp/rp && cd /tmp/rp && for n in good good.sh good-1 good_2 .hidden bad~ x.dpkg-old; do printf "#!/bin/sh\n" > "$n"; chmod +x "$n"; done; printf "#!/bin/sh\n" > noexec; run-parts --test /tmp/rp'
+
+# --- updates ---
+sec dist-upgrade-sim-root apt-get -s dist-upgrade
+# Hold dpkg's lock like a running apt or unattended-upgrades would (an
+# fcntl write lock, which is what apt uses; struct flock as on x86_64), then
+# simulate: does -s wait, fail or ignore it? (fcntl needs the packed struct
+# in a variable: the first capture passed pack() directly, perl refused,
+# and the section proved nothing; it was re-checked in a plain container.)
+perl -MFcntl -e 'for my $n ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock") { open(my $f, ">>", $n) or die $!; my $s = pack("s s x4 q q i x4", F_WRLCK, 0, 0, 0, 0); fcntl($f, F_SETLK, $s) or die "lock $n: $!"; push @keep, $f } sleep 30' &
+lockpid=$!
+sleep 1
+sec dist-upgrade-sim-locked sh_ 'timeout 20 apt-get -s dist-upgrade >/dev/null; echo "rc=$?"; timeout 20 apt-get install -s cron >/dev/null; echo "install-sim rc=$?"; timeout 5 apt-get install -y cron 2>&1 | tail -2; echo "real install rc=$?"'
+kill $lockpid 2>/dev/null
