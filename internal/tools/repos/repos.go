@@ -132,10 +132,16 @@ func netGit(path string, args ...string) platform.Cmd {
 // Filters (filter.*.clean) still apply, exactly as when the user runs git.
 var noFSMonitor = []string{"-c", "core.fsmonitor=false"}
 
+// gitLocationEnv are variables that tell git which repository to use. A
+// git hook (or `git rebase --exec`, `git bisect run`) exports them for its
+// own repository; inherited, they would make every git call tw runs use
+// that one repository, whatever -C says. They are removed, not overridden.
+var gitLocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"}
+
 // git builds a git command run against the repo at path.
 func git(path string, args ...string) platform.Cmd {
 	full := append(append([]string{}, noFSMonitor...), "-C", path)
-	return platform.Cmd{Name: "git", Args: append(full, args...), Env: gitEnv}
+	return platform.Cmd{Name: "git", Args: append(full, args...), Env: gitEnv, Unset: gitLocationEnv}
 }
 
 // Scan finds repositories under opts.Roots and inspects each one. Problems

@@ -1,0 +1,8 @@
+Plan: stop node (SIGTERM)
+#  ACTION                                     TARGET    SIZE  STATUS
+1  Send SIGTERM to node (pid 4242, user you)  pid 4242        ready
+2  Send SIGTERM to node (pid 4310, user you)  pid 4310        ready
+3  Send SIGTERM to node (pid 5120, user you)  pid 5120        already exited (zombie): its parent has not reaped it yet
+✓ Send SIGTERM to node (pid 4242, user you)
+✗ Send SIGTERM to node (pid 4310, user you): still running after SIGTERM; retry with --force to send SIGKILL
+- Send SIGTERM to node (pid 5120, user you) (skipped: already exited (zombie): its parent has not reaped it yet)

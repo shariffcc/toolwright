@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/shariffcc/toolwright/internal/apperr"
 	"github.com/shariffcc/toolwright/internal/confirm"
+	"github.com/shariffcc/toolwright/internal/platform"
+	"github.com/shariffcc/toolwright/internal/procfs"
 )
 
 // Killer sends signals. The real one calls kill(2); tests use a fake that only
@@ -63,13 +66,11 @@ func PlanKill(ctx context.Context, d KillDeps, o KillOptions) (confirm.Plan, con
 		return confirm.Plan{}, nil, apperr.New(apperr.CodeNotFound, "nothing is listening on port %d", o.Port)
 	}
 
-	sig, sigName := syscall.SIGTERM, "SIGTERM"
-	if o.Force {
-		sig, sigName = syscall.SIGKILL, "SIGKILL"
-	}
+	_, sigName := SignalFor(o.Force)
 
 	plan := confirm.Plan{Tool: "ports", Summary: fmt.Sprintf("stop what listens on port %d (%s)", o.Port, sigName)}
 	startTimes := map[int]uint64{} // pid -> start time when the plan was made
+	ancestors := Ancestors(d.FS, o.SelfPID)
 	seen := map[string]bool{}
 
 	for _, s := range res.Sockets {
@@ -91,13 +92,10 @@ func PlanKill(ctx context.Context, d KillDeps, o KillOptions) (confirm.Plan, con
 			act.Target = "pid " + strconv.Itoa(s.PID)
 			act.Description = fmt.Sprintf("Send %s to %s (pid %d) on %s", sigName, s.Process, s.PID, where)
 			p, err := readProcess(d.FS, s.PID)
+			refusal := Refusal(s.PID, p.PPID, o.SelfPID, ancestors)
 			switch {
-			case s.PID == 1:
-				act.Blocked = "refusing to signal PID 1 (init)"
-			case s.PID == o.SelfPID:
-				act.Blocked = "refusing to signal tw itself"
-			case err == nil && p.isKernelThread():
-				act.Blocked = "refusing to signal a kernel thread"
+			case refusal != "":
+				act.Blocked = refusal
 			case err != nil:
 				act.Blocked = "process already exited"
 			default:
@@ -125,26 +123,86 @@ func PlanKill(ctx context.Context, d KillDeps, o KillOptions) (confirm.Plan, con
 		if p.StartTime != startTimes[pid] {
 			return fmt.Errorf("pid %d now belongs to a different process; nothing sent", pid)
 		}
-		if err := d.Killer.Signal(pid, sig); err != nil {
-			return err
-		}
-		if !waitExit(ctx, d, pid, startTimes[pid]) {
-			if o.Force {
-				return fmt.Errorf("still running after SIGKILL (zombie or uninterruptible)")
-			}
-			return fmt.Errorf("still running after SIGTERM; retry with --force to send SIGKILL")
-		}
-		return nil
+		return SignalAndWait(ctx, d.FS, d.Killer, d.WaitTimeout, pid, startTimes[pid], o.Force)
 	}
 	return plan, exec, nil
 }
 
+// SignalFor returns the signal to send: SIGTERM asks a process to exit
+// cleanly; SIGKILL (force) cannot be caught or ignored.
+func SignalFor(force bool) (syscall.Signal, string) {
+	if force {
+		return syscall.SIGKILL, "SIGKILL"
+	}
+	return syscall.SIGTERM, "SIGTERM"
+}
+
+// Refusal returns why tw must never signal the process pid (whose parent
+// is ppid), or "" when it may. self is tw's own PID and ancestors are the
+// processes that started it (see Ancestors): signalling those would kill
+// the user's shell, or sudo and the shell behind it. `ports kill` and
+// `proc kill` both use it, so they refuse exactly the same processes.
+func Refusal(pid, ppid, self int, ancestors []int) string {
+	switch {
+	case pid == 1:
+		return "refusing to signal PID 1 (init)"
+	case pid == self:
+		return "refusing to signal tw itself"
+	case slices.Contains(ancestors, pid):
+		return "refusing to signal a parent of tw (the shell or program that started it)"
+	case Process{PID: pid, PPID: ppid}.isKernelThread():
+		return "refusing to signal a kernel thread"
+	}
+	return ""
+}
+
+// maxAncestors bounds the walk up the parent chain, in case /proc is odd.
+const maxAncestors = 64
+
+// Ancestors returns the parent, grandparent, ... of pid, up to but not
+// including PID 1 (which Refusal always refuses anyway). It stops early
+// where a parent can't be read. pid 0 means unknown: no ancestors.
+func Ancestors(fsys platform.FS, pid int) []int {
+	var out []int
+	for range maxAncestors {
+		if pid <= 1 {
+			break
+		}
+		p, err := procfs.ReadStat(fsys, pid)
+		if err != nil || p.PPID <= 1 || slices.Contains(out, p.PPID) {
+			break
+		}
+		out = append(out, p.PPID)
+		pid = p.PPID
+	}
+	return out
+}
+
+// SignalAndWait sends SIGTERM (SIGKILL with force) to pid, then waits up to
+// timeout for it to exit. start is the process's start time when the plan
+// was made; the caller checks it just before calling, and the wait uses it
+// to notice that the PID was reused by a new process (which means ours is
+// gone). A process still running after the wait is reported as an error.
+func SignalAndWait(ctx context.Context, fsys platform.FS, k Killer, timeout time.Duration, pid int, start uint64, force bool) error {
+	sig, _ := SignalFor(force)
+	if err := k.Signal(pid, sig); err != nil {
+		return err
+	}
+	if !waitExit(ctx, fsys, timeout, pid, start) {
+		if force {
+			return fmt.Errorf("still running after SIGKILL (zombie or uninterruptible)")
+		}
+		return fmt.Errorf("still running after SIGTERM; retry with --force to send SIGKILL")
+	}
+	return nil
+}
+
 // waitExit polls until the process is gone (or its PID was reused).
-func waitExit(ctx context.Context, d KillDeps, pid int, start uint64) bool {
-	deadline := time.Now().Add(d.WaitTimeout)
+func waitExit(ctx context.Context, fsys platform.FS, timeout time.Duration, pid int, start uint64) bool {
+	deadline := time.Now().Add(timeout)
 	for {
-		p, err := readProcess(d.FS, pid)
-		if err != nil || p.StartTime != start || isZombie(d, pid) {
+		p, err := readProcess(fsys, pid)
+		if err != nil || p.StartTime != start || isZombie(fsys, pid) {
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -160,8 +218,8 @@ func waitExit(ctx context.Context, d KillDeps, pid int, start uint64) bool {
 
 // isZombie reports whether the process has exited but not been reaped by
 // its parent (state Z): it no longer holds the port.
-func isZombie(d KillDeps, pid int) bool {
-	b, err := d.FS.ReadFile(path.Join("/proc", strconv.Itoa(pid), "stat"))
+func isZombie(fsys platform.FS, pid int) bool {
+	b, err := fsys.ReadFile(path.Join("/proc", strconv.Itoa(pid), "stat"))
 	if err != nil {
 		return false
 	}

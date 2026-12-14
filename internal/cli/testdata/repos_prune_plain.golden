@@ -1,0 +1,6 @@
+Plan: delete 2 merged branch(es) in 2 repo(s)
+#  ACTION                                                            TARGET                        SIZE  STATUS
+1  git branch -d fix/login in api (merged into origin/main)          /home/you/work/api:fix/login        ready
+2  branch spike in api (upstream gone, not merged into origin/main)  /home/you/work/api:spike            not merged: delete it yourself
+3  git branch -d old-nav in web (merged into master)                 /home/you/work/web:old-nav          ready
+4  git branch -d develop in web (merged into master)                 /home/you/work/web:develop          protected ([repos] protected_branches)

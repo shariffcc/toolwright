@@ -1,0 +1,37 @@
+{
+  "tool": "proc",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "plan": {
+      "tool": "proc",
+      "summary": "stop node (SIGTERM)",
+      "actions": [
+        {
+          "id": "proc.kill.pid-4242",
+          "kind": "kill",
+          "target": "pid 4242",
+          "description": "Send SIGTERM to node (pid 4242, user you)"
+        },
+        {
+          "id": "proc.kill.pid-4310",
+          "kind": "kill",
+          "target": "pid 4310",
+          "description": "Send SIGTERM to node (pid 4310, user you)"
+        },
+        {
+          "id": "proc.kill.pid-5120",
+          "kind": "kill",
+          "target": "pid 5120",
+          "description": "Send SIGTERM to node (pid 5120, user you)",
+          "blocked": "already exited (zombie): its parent has not reaped it yet"
+        }
+      ]
+    },
+    "dry_run": true,
+    "results": [],
+    "freed_bytes": 0
+  },
+  "warnings": [],
+  "error": null
+}

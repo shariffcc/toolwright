@@ -49,6 +49,41 @@ func newProcCmd(a *app) *cobra.Command {
 	cmd.Flags().StringVar(&f.sort, "sort", proc.SortCPU, "sort by cpu or mem")
 	cmd.Flags().IntVar(&f.top, "top", proc.DefaultTop, "how many processes to show")
 	cmd.Flags().BoolVar(&f.all, "all", false, "show every matching process (no --top limit)")
+	cmd.AddCommand(newProcKillCmd(a))
+	return cmd
+}
+
+// newProcKillCmd is `tw proc kill`. It is CLI only: the MCP proc tool lists
+// processes and never signals them.
+func newProcKillCmd(a *app) *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "kill <pid|name>",
+		Short: "Stop a process by PID or exact name (with confirmation)",
+		Long: "Send SIGTERM (or SIGKILL with --force) to a process, after showing the\n" +
+			"plan and asking for confirmation, then wait up to 3 s and report whether\n" +
+			"it exited. A name must equal the process name or the executable's base\n" +
+			"name exactly; every process with that name is one action. PID 1, kernel\n" +
+			"threads and tw itself are never signalled, and a PID that now belongs to\n" +
+			"a different program is left alone. Use `tw proc -- kill` to list\n" +
+			"processes named kill.",
+		Example: "  tw proc kill 4242\n  tw proc kill node --dry-run\n  tw proc kill node --force --yes",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			plan, run, err := proc.PlanKill(cmd.Context(), proc.KillDeps{
+				FS:          a.fs,
+				Killer:      ports.SystemKiller{},
+				LookupUser:  ports.SystemUserLookup(),
+				WaitTimeout: proc.DefaultWaitTimeout,
+			}, proc.KillOptions{Target: args[0], Force: force, Self: os.Getpid()})
+			if err != nil {
+				return err
+			}
+			// Several processes can share a name: let the user pick.
+			return a.runPlan(cmd.Context(), plan, run, true)
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "send SIGKILL instead of SIGTERM")
 	return cmd
 }
 

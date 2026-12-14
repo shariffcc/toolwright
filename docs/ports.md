@@ -39,7 +39,7 @@ Plan: stop what listens on port 5432 (SIGTERM)
 `--dry-run` stops there, and without `--yes` it asks first (or exits 5 when
 there is no terminal to ask on). It never signals:
 
-- PID 1, kernel threads, or `tw` itself
+- PID 1, kernel threads, `tw` itself, or a parent of `tw` (the shell or `sudo` that started it; since v1.2)
 - ports published by docker (it suggests `docker stop <container>` instead)
 - processes it can't see (it suggests `sudo`)
 

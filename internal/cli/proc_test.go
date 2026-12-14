@@ -68,33 +68,27 @@ func TestProcUsageErrors(t *testing.T) {
 	}
 }
 
-// `tw proc kill` will be a subcommand; `tw proc -- kill` must still search
-// for processes named "kill". A stand-in subcommand shows how cobra routes
-// both once it exists.
+// `tw proc kill` is a subcommand; `tw proc -- kill` must still search for
+// processes named "kill".
 func TestProcDashDashKillIsAQuery(t *testing.T) {
 	isolate(t)
-	for _, tt := range []struct {
-		args      []string
-		wantKill  bool
-		wantQuery []string
-	}{
-		{[]string{"proc", "kill"}, true, nil},
-		{[]string{"proc", "--", "kill"}, false, []string{"kill"}},
-	} {
-		a := &app{
-			stdin: strings.NewReader(""), stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{},
-			tool: "tw", log: slog.New(slog.DiscardHandler), fs: platform.OSFS{}, runner: platform.ExecRunner{}, getenv: os.Getenv,
-		}
-		root := newRootCmd(a)
-		procCmd, _, err := root.Find([]string{"proc"})
-		require.NoError(t, err)
-		var gotKill bool
-		var gotQuery []string
-		procCmd.RunE = func(_ *cobra.Command, args []string) error { gotQuery = args; return nil }
-		procCmd.AddCommand(&cobra.Command{Use: "kill", RunE: func(*cobra.Command, []string) error { gotKill = true; return nil }})
-		root.SetArgs(tt.args)
-		require.NoError(t, root.Execute(), tt.args)
-		assert.Equal(t, tt.wantKill, gotKill, tt.args)
-		assert.Equal(t, tt.wantQuery, gotQuery, tt.args)
+	a := &app{
+		stdin: strings.NewReader(""), stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{},
+		tool: "tw", log: slog.New(slog.DiscardHandler), fs: platform.OSFS{}, runner: platform.ExecRunner{}, getenv: os.Getenv,
 	}
+	root := newRootCmd(a)
+	procCmd, _, err := root.Find([]string{"proc"})
+	require.NoError(t, err)
+	var gotQuery []string
+	procCmd.RunE = func(_ *cobra.Command, args []string) error { gotQuery = args; return nil }
+	root.SetArgs([]string{"proc", "--", "kill"})
+	require.NoError(t, root.Execute())
+	assert.Equal(t, []string{"kill"}, gotQuery)
+
+	killCmd, _, err := root.Find([]string{"proc", "kill"})
+	require.NoError(t, err)
+	assert.Equal(t, "kill", killCmd.Name(), "the real subcommand")
+
+	code, _, _ := run(t, "proc", "kill")
+	assert.Equal(t, apperr.ExitUsage, code, "kill needs a PID or name")
 }

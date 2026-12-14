@@ -1,0 +1,44 @@
+{
+  "tool": "repos",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "plan": {
+      "tool": "repos",
+      "summary": "delete 2 merged branch(es) in 2 repo(s)",
+      "actions": [
+        {
+          "id": "repos.prune.home-you-work-api-fix-login",
+          "kind": "exec",
+          "target": "/home/you/work/api:fix/login",
+          "description": "git branch -d fix/login in api (merged into origin/main)"
+        },
+        {
+          "id": "repos.prune.home-you-work-api-spike",
+          "kind": "exec",
+          "target": "/home/you/work/api:spike",
+          "description": "branch spike in api (upstream gone, not merged into origin/main)",
+          "blocked": "not merged: delete it yourself"
+        },
+        {
+          "id": "repos.prune.home-you-work-web-old-nav",
+          "kind": "exec",
+          "target": "/home/you/work/web:old-nav",
+          "description": "git branch -d old-nav in web (merged into master)"
+        },
+        {
+          "id": "repos.prune.home-you-work-web-develop",
+          "kind": "exec",
+          "target": "/home/you/work/web:develop",
+          "description": "git branch -d develop in web (merged into master)",
+          "blocked": "protected ([repos] protected_branches)"
+        }
+      ]
+    },
+    "dry_run": true,
+    "results": [],
+    "freed_bytes": 0
+  },
+  "warnings": [],
+  "error": null
+}
