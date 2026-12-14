@@ -1,0 +1,19 @@
+{
+  "tool": "share",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "url": "http://192.168.1.5:43121/k5ufq3s2xw7c4mjnrphv6ebtla/",
+    "mode": "send",
+    "path": "/home/you/report.pdf",
+    "name": "report.pdf",
+    "dir": false,
+    "size": 482133,
+    "pin": "042917",
+    "expires_at": "2026-12-14T09:10:00Z",
+    "once": true,
+    "skipped_hidden": 0
+  },
+  "warnings": [],
+  "error": null
+}

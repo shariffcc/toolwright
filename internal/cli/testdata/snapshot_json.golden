@@ -1,0 +1,100 @@
+{
+  "tool": "snapshot",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "from": {
+      "file": "20261201T090000Z-before.json",
+      "name": "before",
+      "taken_at": "2026-12-01T09:00:00Z",
+      "as_root": false
+    },
+    "to": {
+      "file": "",
+      "taken_at": "2026-12-14T09:00:00Z",
+      "as_root": true
+    },
+    "changes": 5,
+    "sections": [
+      {
+        "section": "kernel",
+        "added": [],
+        "removed": [],
+        "changed": [
+          {
+            "key": "kernel",
+            "from": "6.1.0-18-amd64",
+            "to": "6.1.0-21-amd64"
+          }
+        ]
+      },
+      {
+        "section": "ports",
+        "added": [
+          {
+            "key": "tcp 127.0.0.1:5432",
+            "value": "postgres"
+          }
+        ],
+        "removed": [],
+        "changed": []
+      },
+      {
+        "section": "packages",
+        "added": [
+          {
+            "key": "jq",
+            "value": "1.6-2.1"
+          }
+        ],
+        "removed": [
+          {
+            "key": "telnet",
+            "value": "0.17-44"
+          }
+        ],
+        "changed": [
+          {
+            "key": "curl",
+            "from": "7.88.1-10",
+            "to": "7.88.1-10+deb12u5"
+          }
+        ]
+      },
+      {
+        "section": "services",
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      {
+        "section": "jobs",
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      {
+        "section": "containers",
+        "skipped": true,
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      {
+        "section": "mounts",
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      {
+        "section": "users",
+        "added": [],
+        "removed": [],
+        "changed": []
+      }
+    ],
+    "root_mismatch": true
+  },
+  "warnings": [],
+  "error": null
+}

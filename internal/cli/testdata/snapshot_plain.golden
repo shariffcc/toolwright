@@ -1,0 +1,24 @@
+FILE                          NAME    TAKEN                ROOT  SIZE
+20261201T090000Z-before.json  before  2026-12-01 09:00:00  -     177.7 KiB
+20261214T090000Z.json         -       2026-12-14 09:00:00  yes   186.0 KiB
+
+20261201T090000Z-before.json → now
+kernel: 0 added, 0 removed, 1 changed
+  ~ kernel  6.1.0-18-amd64 → 6.1.0-21-amd64
+ports: 1 added, 0 removed, 0 changed
+  + tcp 127.0.0.1:5432  postgres
+packages: 1 added, 1 removed, 1 changed
+  + jq  1.6-2.1
+  - telnet  0.17-44
+  ~ curl  7.88.1-10 → 7.88.1-10+deb12u5
+5 change(s)
+
+  kernel:     1
+  ports:      4
+  packages:   1712
+  services:   96
+  jobs:       12
+  containers: not collected
+  mounts:     3
+  users:      2
+  as root:    no (run with sudo to see every crontab and process name)
