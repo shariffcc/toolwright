@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"regexp"
@@ -20,6 +21,18 @@ import (
 // runPlan is the single entry point for every destructive command:
 // render plan → decide (dry-run / --yes / prompt) → execute → report.
 func (a *app) runPlan(ctx context.Context, plan confirm.Plan, run confirm.Executor, multiSelect bool) error {
+	return a.runPlanWarn(ctx, plan, run, multiSelect, nil)
+}
+
+// runPlanWarn is runPlan for commands that found problems while building
+// the plan (e.g. clean's orphaned Trash entries). The caller has already
+// shown them on stderr, so they are only added to the --json envelope here,
+// where a script or agent would otherwise never see them.
+func (a *app) runPlanWarn(ctx context.Context, plan confirm.Plan, run confirm.Executor, multiSelect bool, warnings []string) error {
+	var jsonWarnings []string
+	if a.out.Mode() == output.ModeJSON {
+		jsonWarnings = warnings
+	}
 	if a.out.Mode() != output.ModeJSON {
 		renderPlan(a.out, plan)
 	}
@@ -33,17 +46,17 @@ func (a *app) runPlan(ctx context.Context, plan confirm.Plan, run confirm.Execut
 	})
 	if err != nil {
 		// Still include the plan, so a script or agent sees what needed approval.
-		return a.emit(result{Data: confirm.NewOutcome(plan, a.flags.DryRun, nil), Err: err})
+		return a.emit(result{Warnings: jsonWarnings, Data: confirm.NewOutcome(plan, a.flags.DryRun, nil), Err: err})
 	}
 
 	switch decision {
 	case confirm.NothingToDo:
-		return a.emit(result{
+		return a.emit(result{Warnings: jsonWarnings,
 			Data:  confirm.NewOutcome(plan, a.flags.DryRun, nil),
 			Human: func(r *output.Renderer) { r.Note("nothing to do") },
 		})
 	case confirm.DryRun:
-		return a.emit(result{
+		return a.emit(result{Warnings: jsonWarnings,
 			Data:  confirm.NewOutcome(plan, true, nil),
 			Human: func(r *output.Renderer) { r.Note("dry run: nothing was changed") },
 		})
@@ -51,7 +64,7 @@ func (a *app) runPlan(ctx context.Context, plan confirm.Plan, run confirm.Execut
 
 	results := confirm.Execute(ctx, chosen, run, a.auditRecorder(plan.Tool))
 	outcome := confirm.NewOutcome(plan, false, results)
-	return a.emit(result{
+	return a.emit(result{Warnings: jsonWarnings,
 		Data:  outcome,
 		Err:   outcome.Err(),
 		Human: func(r *output.Renderer) { renderResults(r, plan, outcome) },
@@ -74,7 +87,22 @@ func displayTarget(t string) string {
 	if fullDockerID.MatchString(t) {
 		return strings.TrimPrefix(t, "sha256:")[:12]
 	}
-	return t
+	return printableText(t)
+}
+
+// printableText escapes control characters (C0, DEL, C1) as \xNN, so a file
+// name containing e.g. "\x1b[2J" cannot clear or rewrite the plan shown
+// before a confirmation prompt. JSON output keeps the raw value.
+func printableText(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 0x20 || (r >= 0x7f && r < 0xa0) {
+			fmt.Fprintf(&b, "\\x%02x", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func renderPlan(r *output.Renderer, p confirm.Plan) {
@@ -97,7 +125,7 @@ func renderPlan(r *output.Renderer, p confirm.Plan) {
 		case act.OptIn:
 			note = r.Status(output.LevelWarn, "opt-in: pick it in the picker")
 		}
-		rows = append(rows, []string{strconv.Itoa(i + 1), act.Description, displayTarget(act.Target), size, note})
+		rows = append(rows, []string{strconv.Itoa(i + 1), printableText(act.Description), displayTarget(act.Target), size, note})
 	}
 	r.Table(output.Table{Headers: []string{"#", "Action", "Target", "Size", "Status"}, Rows: rows})
 	if total := p.TotalBytes(); total > 0 {

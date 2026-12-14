@@ -57,6 +57,16 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		"bad duration": "[clean]\njournal_keep = \"soon\"",
 		"bad toml":     "[general\n",
 		"negative":     "[ssl]\nwarn_days = -1",
+		// v1.2 sections
+		"bad trash age":      "[clean]\ntrash_older_than = \"later\"",
+		"zero trash age":     "[clean]\ntrash_older_than = \"0d\"",
+		"bad public ip url":  "[net]\npublic_ip_url = \"ftp://x\"",
+		"bad latency target": "[net]\nlatency_targets = [\"1.1.1.1\"]",
+		"bad resolver":       "[dns]\nresolvers = [\"dns.google\"]",
+		"zero share expire":  "[share]\nexpire = \"0s\"",
+		"empty receive dir":  "[share]\nreceive_dir = \"\"",
+		"bad share size":     "[share]\nmax_size = \"huge\"",
+		"bad dupes size":     "[dupes]\nmin_size = \"tiny\"",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

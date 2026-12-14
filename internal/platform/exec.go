@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -18,6 +19,10 @@ type Cmd struct {
 	Args []string // arguments (never passed through a shell)
 	Dir  string   // working directory; "" = current
 	Env  []string // extra "KEY=value" entries added to the environment
+	// Unset names variables removed from the inherited environment (before
+	// Env is added), e.g. GIT_DIR, which a git hook exports for its own
+	// repository and which would point every git call at that repository.
+	Unset []string
 	// Detach runs the command in a new session (setsid), so it has no
 	// controlling terminal, with stdin from /dev/null: nothing it starts
 	// (ssh asking for a passphrase or to trust a host key) can read from the
@@ -75,8 +80,13 @@ func (ExecRunner) Output(ctx context.Context, c Cmd) ([]byte, error) {
 	// so a hung `git fetch` can't block tw forever.
 	cmd := exec.CommandContext(ctx, c.Name, c.Args...)
 	cmd.Dir = c.Dir
-	if len(c.Env) > 0 {
-		cmd.Env = append(cmd.Environ(), c.Env...)
+	if len(c.Env) > 0 || len(c.Unset) > 0 {
+		env := slices.DeleteFunc(cmd.Environ(), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.Contains(c.Unset, k)
+		})
+		env = append(env, c.Env...)
+		cmd.Env = env
 	}
 	if c.Detach {
 		devNull, err := os.Open(os.DevNull)

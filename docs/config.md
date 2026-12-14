@@ -44,5 +44,35 @@ warn_days = 14
 max_output = "32K"               # largest result of one tw mcp tool call (1K to 64M)
 ```
 
+## Settings (v1.2)
+
+```toml
+[clean]
+trash_older_than = "30d"         # tw clean --only trash: Trash items deleted longer ago than this
+
+[mcp]
+logs_allow = []                  # extra folders the MCP logs tool may read (besides /var/log)
+allow_private_targets = false    # MCP http/dns may reach loopback, LAN, link-local (cloud metadata) addresses
+
+[repos]
+protected_branches = ["main", "master", "develop", "trunk"]   # never deleted by tw repos prune
+
+[net]
+public_ip_url = "https://api.ipify.org"     # "" turns the public IPv4 lookup off
+public_ip6_url = "https://api6.ipify.org"   # "" turns the public IPv6 lookup off
+latency_targets = ["1.1.1.1:443", "8.8.8.8:443"]   # host:port, timed as a TCP connect
+
+[dns]
+resolvers = []                   # IP or IP:port; empty = the built-in public resolvers
+
+[share]
+expire = "10m"                   # tw share stops serving after this
+receive_dir = "~/Downloads/tw-share"   # where tw share --receive stores uploads
+max_size = "2G"                  # largest file tw share --receive accepts
+
+[dupes]
+min_size = "1M"                  # tw dupes ignores smaller files
+```
+
 Durations accept `s`, `m`, `h`, `d` and `w`. Sizes accept `K`, `M`, `G`
 and `T`.

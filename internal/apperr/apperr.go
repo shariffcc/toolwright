@@ -26,6 +26,9 @@ const (
 	CodePermissionDenied     Code = "permission_denied"     // exit 4
 	CodeAborted              Code = "aborted"               // exit 5
 	CodeConfirmationRequired Code = "confirmation_required" // exit 5
+	// CodeNetworkUnavailable (v1.2, exit 1): a network command (net, dns,
+	// http, version --check) could not reach the network at all.
+	CodeNetworkUnavailable Code = "network_unavailable"
 )
 
 // Exit codes documented in PLAN.md §4.

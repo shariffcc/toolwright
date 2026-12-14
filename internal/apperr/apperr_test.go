@@ -26,6 +26,7 @@ func TestExitCode(t *testing.T) {
 		{"permission", New(CodePermissionDenied, "nope"), ExitPermissionDenied},
 		{"aborted", New(CodeAborted, "user said no"), ExitAborted},
 		{"confirmation required", New(CodeConfirmationRequired, "need --yes"), ExitAborted},
+		{"network unavailable", New(CodeNetworkUnavailable, "no route"), ExitError},
 		{"wrapped app error", fmt.Errorf("outer: %w", Usage("inner")), ExitUsage},
 		{"raw os permission", fmt.Errorf("open: %w", fs.ErrPermission), ExitPermissionDenied},
 		{"context canceled", fmt.Errorf("scan: %w", context.Canceled), ExitAborted},
