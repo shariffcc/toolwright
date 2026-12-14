@@ -27,9 +27,22 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # Secrets cannot be used in `if:` directly, so expose "is it set?".
+      HAS_APT_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
+      - if: env.HAS_APT_KEY == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils
+      # Every deploy replaces the whole site, so it also rebuilds the signed
+      # APT repo (dists/, pool/, key.gpg) from every published release.
+      # Without the secrets the site still deploys, without the APT repo,
+      # and the run shows a notice saying so.
       - run: make site
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          GH_TOKEN: ${{ github.token }} # gh downloads the release .debs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

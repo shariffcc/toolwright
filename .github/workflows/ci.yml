@@ -86,3 +86,20 @@ jobs:
           name: dist
           path: dist
       - run: bash scripts/test-deb-install.sh "${{ matrix.image }}" dist
+
+  # Build the signed APT repo from the snapshot .debs with a throwaway key and
+  # apt install toolwright from it (PLAN.md §7).
+  apt-repo:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "ubuntu:24.04"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: bash scripts/test-apt-repo.sh "${{ matrix.image }}" dist

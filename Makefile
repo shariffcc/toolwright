@@ -19,7 +19,7 @@ DOCKER_GO := docker run --rm \
 	-v toolwright-gomod:/go/pkg/mod \
 	-v toolwright-gocache:/root/.cache
 
-.PHONY: all build test cover vet fmt lint check gendocs brand release-snapshot test-deb test-integration check-name clean site
+.PHONY: all build test cover vet fmt lint check gendocs brand release-snapshot test-deb test-apt test-integration check-name clean site apt-repo
 
 all: check build
 
@@ -61,6 +61,10 @@ test-deb: ## Install dist/*.deb in fresh debian:12 and ubuntu:24.04 containers
 	bash scripts/test-deb-install.sh debian:12 dist
 	bash scripts/test-deb-install.sh ubuntu:24.04 dist
 
+test-apt: ## Build the APT repo from dist/*.deb (throwaway key) and apt install from it in containers
+	bash scripts/test-apt-repo.sh debian:12 dist
+	bash scripts/test-apt-repo.sh ubuntu:24.04 dist
+
 test-integration: build ## Run every command (incl. kill/delete) in debian:12 and ubuntu:24.04 containers
 	bash scripts/integration-test.sh debian:12 bin/tw
 	bash scripts/integration-test.sh ubuntu:24.04 bin/tw
@@ -77,3 +81,12 @@ site: ## Assemble the website (site/ + logo files) into _site/ for GitHub Pages
 	cp -r site/. _site/
 	cp assets/brand/*.svg assets/brand/*.png assets/brand/favicon.ico _site/brand/
 	touch _site/.nojekyll
+	@# The APT repo needs the signing key; without it the site is built alone.
+	@if [ -n "$$APT_GPG_PRIVATE_KEY" ]; then \
+		bash scripts/build-apt-repo.sh _site; \
+	else \
+		echo "$${GITHUB_ACTIONS:+::notice::}APT_GPG_PRIVATE_KEY is not set: site built without the APT repository" >&2; \
+	fi
+
+apt-repo: ## Build only the signed APT repo into _site/ (needs APT_GPG_PRIVATE_KEY and gh)
+	bash scripts/build-apt-repo.sh _site
