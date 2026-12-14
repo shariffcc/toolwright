@@ -1,0 +1,22 @@
+~/.ssh  0700  ok
+
+KEY                      TYPE     BITS  FINGERPRINT                                         PASSPHRASE  MODE    COMMENT
+~/.ssh/id_ed25519        ED25519  256   SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE  yes         0600    you@laptop
+~/.ssh/deploy (no .pub)  ED25519  256   SHA256:qsJfL4DUpZRMjdvmKbH307+Vg6QIKpNivRYw0urPq/0  unknown     0644 !  -
+~/.ssh/github.pub        RSA      4096  SHA256:lKYVZ8kNpl0ZF4QJZ7HNFr3VOtDqT3K6QhtbkjItYjs  -           0644    old
+~/.ssh/deploy: group/others have access (chmod 600 /home/you/.ssh/deploy)
+
+LINE  AUTHORIZED KEY  FINGERPRINT                                         COMMENT     OPTIONS                                   NOTE
+1     ED25519         SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE  you@laptop  -                                         -
+2     ED25519         SHA256:qsJfL4DUpZRMjdvmKbH307+Vg6QIKpNivRYw0urPq/0  backup      from="10.0.0.0/8",command="/usr/local/b…  -
+4     ED25519         SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE  you@laptop  -                                         duplicate of line 1
+
+HOST                 HOSTNAME      USER    PORT  IDENTITY           PROXYJUMP
+web web.example.com  203.0.113.10  deploy  2222  ~/.ssh/id_ed25519  -
+db                   10.0.0.7      -       -     -                  web
+
+Failed logins (24h, journal): 5
+FROM ADDRESS  FAILURES  USER    FAILURES
+198.51.100.7  4         root    3
+127.0.0.1     1         admin   1
+                        tester  1

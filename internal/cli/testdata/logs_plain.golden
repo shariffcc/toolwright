@@ -1,0 +1,5 @@
+app.log | 2026-12-13T09:00:00Z started on :8080
+nginx   | 2026-12-13 09:01:00  Started nginx.service - A high performance web server.
+app.log | 2026-12-13T09:05:00Z level=error msg="db timeout"
+app.log |     at db.Query (db.go:42)
+nginx   | 2026-12-13 09:06:00  upstream timed out (110: Connection timed out)

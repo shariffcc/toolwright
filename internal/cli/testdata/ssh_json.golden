@@ -1,0 +1,133 @@
+{
+  "tool": "ssh",
+  "version": "dev",
+  "ok": false,
+  "data": {
+    "dir": "/home/you/.ssh",
+    "exists": true,
+    "dir_mode": "0700",
+    "keys": [
+      {
+        "file": "/home/you/.ssh/id_ed25519",
+        "kind": "private",
+        "public_file": "/home/you/.ssh/id_ed25519.pub",
+        "type": "ED25519",
+        "bits": 256,
+        "fingerprint": "SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE",
+        "comment": "you@laptop",
+        "mode": "0600",
+        "passphrase": "yes"
+      },
+      {
+        "file": "/home/you/.ssh/deploy",
+        "kind": "private",
+        "type": "ED25519",
+        "bits": 256,
+        "fingerprint": "SHA256:qsJfL4DUpZRMjdvmKbH307+Vg6QIKpNivRYw0urPq/0",
+        "mode": "0644",
+        "passphrase": "unknown",
+        "problem": "group/others have access (chmod 600 /home/you/.ssh/deploy)"
+      },
+      {
+        "file": "/home/you/.ssh/github.pub",
+        "kind": "public",
+        "type": "RSA",
+        "bits": 4096,
+        "fingerprint": "SHA256:lKYVZ8kNpl0ZF4QJZ7HNFr3VOtDqT3K6QhtbkjItYjs",
+        "comment": "old",
+        "mode": "0644"
+      }
+    ],
+    "authorized_keys": [
+      {
+        "line": 1,
+        "type": "ED25519",
+        "bits": 256,
+        "fingerprint": "SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE",
+        "comment": "you@laptop"
+      },
+      {
+        "line": 2,
+        "type": "ED25519",
+        "bits": 256,
+        "fingerprint": "SHA256:qsJfL4DUpZRMjdvmKbH307+Vg6QIKpNivRYw0urPq/0",
+        "comment": "backup",
+        "options": [
+          "from=\"10.0.0.0/8\"",
+          "command=\"/usr/local/bin/backup\"",
+          "no-pty"
+        ]
+      },
+      {
+        "line": 4,
+        "type": "ED25519",
+        "bits": 256,
+        "fingerprint": "SHA256:P13GnfitFVbYr2UrDuL71MnY2yWN+8pay1tCN9rqSpE",
+        "comment": "you@laptop",
+        "duplicate_of": 1
+      }
+    ],
+    "authorized_duplicates": 1,
+    "hosts": [
+      {
+        "patterns": [
+          "web",
+          "web.example.com"
+        ],
+        "hostname": "203.0.113.10",
+        "user": "deploy",
+        "port": "2222",
+        "identity_files": [
+          "~/.ssh/id_ed25519"
+        ],
+        "file": "/home/you/.ssh/config",
+        "line": 1
+      },
+      {
+        "patterns": [
+          "db"
+        ],
+        "hostname": "10.0.0.7",
+        "proxy_jump": "web",
+        "file": "/home/you/.ssh/config",
+        "line": 7
+      }
+    ],
+    "failed_logins": {
+      "status": "ok",
+      "source": "journal",
+      "since": "2026-12-12T14:00:00Z",
+      "total": 5,
+      "by_address": [
+        {
+          "name": "198.51.100.7",
+          "count": 4
+        },
+        {
+          "name": "127.0.0.1",
+          "count": 1
+        }
+      ],
+      "by_user": [
+        {
+          "name": "root",
+          "count": 3
+        },
+        {
+          "name": "admin",
+          "count": 1
+        },
+        {
+          "name": "tester",
+          "count": 1
+        }
+      ]
+    },
+    "unsafe": 1
+  },
+  "warnings": [],
+  "error": {
+    "code": "check_failed",
+    "message": "1 unsafe permission problem(s) in /home/you/.ssh"
+  }
+}

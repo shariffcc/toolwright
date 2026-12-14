@@ -1,0 +1,52 @@
+{
+  "tool": "logs",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "sources": [
+      {
+        "name": "app.log",
+        "kind": "file",
+        "path": "/srv/app/app.log",
+        "lines": 3
+      },
+      {
+        "name": "nginx",
+        "kind": "unit",
+        "unit": "nginx",
+        "lines": 2
+      }
+    ],
+    "entries": [
+      {
+        "time": "2026-12-13T09:00:00Z",
+        "source": "app.log",
+        "message": "2026-12-13T09:00:00Z started on :8080"
+      },
+      {
+        "time": "2026-12-13T09:01:00Z",
+        "source": "nginx",
+        "level": "info",
+        "message": "Started nginx.service - A high performance web server."
+      },
+      {
+        "time": "2026-12-13T09:05:00Z",
+        "source": "app.log",
+        "level": "err",
+        "message": "2026-12-13T09:05:00Z level=error msg=\"db timeout\""
+      },
+      {
+        "source": "app.log",
+        "message": "    at db.Query (db.go:42)"
+      },
+      {
+        "time": "2026-12-13T09:06:00Z",
+        "source": "nginx",
+        "level": "warning",
+        "message": "upstream timed out (110: Connection timed out)"
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null
+}
