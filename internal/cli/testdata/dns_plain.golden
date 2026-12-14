@@ -1,0 +1,7 @@
+example.com.  (3 resolvers)
+TYPE  STATUS    ANSWER                  TTL      RESOLVERS
+A     agree     192.0.2.1               120-300  all 3
+MX    CONFLICT  10 mx1.example.com.     3600     cloudflare
+                20 mx2.example.com.              
+                10 old-mx.example.com.  60       google
+AAAA  agree     (no record)             -        all 3

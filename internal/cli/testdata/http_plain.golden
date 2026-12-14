@@ -1,0 +1,19 @@
+GET http://example.com/
+  301  http://example.com/  ->  https://example.com/
+  302  https://example.com/  ->  https://www.example.com/
+  status:        200 OK  HTTP/2.0
+  final url:     https://www.example.com/
+  timing:        dns 12.1 ms · connect 20.4 ms · tls 31.7 ms · first byte 88.2 ms · total 95.6 ms
+  tls:           TLS 1.3, certificate 70 days left
+  server:        nginx
+  content type:  text/html; charset=utf-8
+  cache control: max-age=600
+  body:          1.2 KiB
+
+SECURITY HEADER            STATE    VALUE
+Strict-Transport-Security  present  max-age=63072000; includeSubDomains
+Content-Security-Policy    missing  -
+X-Frame-Options            present  DENY
+X-Content-Type-Options     present  nosniff
+Referrer-Policy            missing  -
+Permissions-Policy         missing  -

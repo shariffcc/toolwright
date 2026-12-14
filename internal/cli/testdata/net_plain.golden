@@ -1,0 +1,11 @@
+INTERFACE  STATE  MAC                IPV4             IPV6
+eth0       up     52:54:00:12:34:56  192.168.1.20/24  fe80::5054:ff:fe12:3456/64
+wlan0      down   aa:bb:cc:dd:ee:ff  -                -
+
+  gateway:     192.168.1.1 (eth0), fe80::1 (eth0)
+  dns:         127.0.0.53 (systemd-resolved stub)
+  upstream:    192.168.1.1 (eth0)
+  search:      lan
+  public ipv4: 203.0.113.7
+  public ipv6: failed
+  latency:     1.1.1.1:443 12.3 ms, 8.8.8.8:443 failed

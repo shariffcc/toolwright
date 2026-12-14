@@ -1,0 +1,174 @@
+{
+  "domain": "example.com.",
+  "resolvers": [
+    {
+      "name": "cloudflare",
+      "address": "1.1.1.1:53"
+    },
+    {
+      "name": "google",
+      "address": "8.8.8.8:53"
+    },
+    {
+      "name": "system",
+      "address": "127.0.0.53:53",
+      "system": true
+    }
+  ],
+  "strict": false,
+  "results": [
+    {
+      "type": "A",
+      "answers": [
+        {
+          "resolver": "cloudflare",
+          "status": "NOERROR",
+          "values": [
+            "192.0.2.1"
+          ],
+          "ttl": 300,
+          "ms": 11.2
+        },
+        {
+          "resolver": "google",
+          "status": "NOERROR",
+          "values": [
+            "192.0.2.1"
+          ],
+          "ttl": 120,
+          "ms": 14.9
+        },
+        {
+          "resolver": "system 127.0.0.53",
+          "status": "NOERROR",
+          "values": [
+            "192.0.2.1"
+          ],
+          "ttl": 300,
+          "ms": 0.8
+        }
+      ],
+      "groups": [
+        {
+          "values": [
+            "192.0.2.1"
+          ],
+          "resolvers": [
+            "cloudflare",
+            "google",
+            "system 127.0.0.53"
+          ],
+          "ttl_min": 120,
+          "ttl_max": 300
+        }
+      ],
+      "answered": 3,
+      "failed": 0,
+      "agree": true,
+      "conflict": false
+    },
+    {
+      "type": "MX",
+      "answers": [
+        {
+          "resolver": "cloudflare",
+          "status": "NOERROR",
+          "values": [
+            "10 mx1.example.com.",
+            "20 mx2.example.com."
+          ],
+          "ttl": 3600,
+          "ms": 10.1
+        },
+        {
+          "resolver": "google",
+          "status": "NOERROR",
+          "values": [
+            "10 old-mx.example.com."
+          ],
+          "ttl": 60,
+          "ms": 15
+        },
+        {
+          "resolver": "system 127.0.0.53",
+          "status": "timeout",
+          "values": [],
+          "ttl": null,
+          "error": "no answer within 2s",
+          "ms": 2000
+        }
+      ],
+      "groups": [
+        {
+          "values": [
+            "10 mx1.example.com.",
+            "20 mx2.example.com."
+          ],
+          "resolvers": [
+            "cloudflare"
+          ],
+          "ttl_min": 3600,
+          "ttl_max": 3600
+        },
+        {
+          "values": [
+            "10 old-mx.example.com."
+          ],
+          "resolvers": [
+            "google"
+          ],
+          "ttl_min": 60,
+          "ttl_max": 60
+        }
+      ],
+      "answered": 2,
+      "failed": 1,
+      "agree": false,
+      "conflict": true
+    },
+    {
+      "type": "AAAA",
+      "answers": [
+        {
+          "resolver": "cloudflare",
+          "status": "NOERROR",
+          "values": [],
+          "ttl": null,
+          "ms": 9
+        },
+        {
+          "resolver": "google",
+          "status": "NOERROR",
+          "values": [],
+          "ttl": null,
+          "ms": 9
+        },
+        {
+          "resolver": "system 127.0.0.53",
+          "status": "NOERROR",
+          "values": [],
+          "ttl": null,
+          "ms": 1
+        }
+      ],
+      "groups": [
+        {
+          "values": [],
+          "resolvers": [
+            "cloudflare",
+            "google",
+            "system 127.0.0.53"
+          ],
+          "ttl_min": null,
+          "ttl_max": null
+        }
+      ],
+      "answered": 3,
+      "failed": 0,
+      "agree": true,
+      "conflict": false
+    }
+  ],
+  "conflicts": 1,
+  "reachable": true
+}

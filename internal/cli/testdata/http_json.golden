@@ -1,0 +1,76 @@
+{
+  "url": "http://example.com/",
+  "method": "GET",
+  "final_url": "https://www.example.com/",
+  "status": 200,
+  "proto": "HTTP/2.0",
+  "redirects": [
+    {
+      "url": "http://example.com/",
+      "status": 301,
+      "location": "https://example.com/"
+    },
+    {
+      "url": "https://example.com/",
+      "status": 302,
+      "location": "https://www.example.com/"
+    }
+  ],
+  "timing": {
+    "dns_ms": 12.1,
+    "connect_ms": 20.4,
+    "tls_ms": 31.7,
+    "ttfb_ms": 88.2,
+    "total_ms": 95.6
+  },
+  "tls": {
+    "version": "TLS 1.3",
+    "subject": "www.example.com",
+    "issuer": "Example CA",
+    "not_after": "2027-02-22T23:59:59Z",
+    "days_left": 70,
+    "verified": true
+  },
+  "headers": {
+    "server": "nginx",
+    "content_type": "text/html; charset=utf-8",
+    "cache_control": "max-age=600",
+    "content_length": "1256"
+  },
+  "security": [
+    {
+      "name": "Strict-Transport-Security",
+      "present": true,
+      "value": "max-age=63072000; includeSubDomains",
+      "applies": true
+    },
+    {
+      "name": "Content-Security-Policy",
+      "present": false,
+      "applies": true
+    },
+    {
+      "name": "X-Frame-Options",
+      "present": true,
+      "value": "DENY",
+      "applies": true
+    },
+    {
+      "name": "X-Content-Type-Options",
+      "present": true,
+      "value": "nosniff",
+      "applies": true
+    },
+    {
+      "name": "Referrer-Policy",
+      "present": false,
+      "applies": true
+    },
+    {
+      "name": "Permissions-Policy",
+      "present": false,
+      "applies": true
+    }
+  ],
+  "body_bytes": 1256
+}
