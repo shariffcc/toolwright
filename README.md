@@ -39,6 +39,14 @@ curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/i
 
 If `/usr/bin/tw` already belongs to another program, the script leaves it alone, installs only `/usr/local/bin/toolwright`, and tells you so.
 
+Or add the APT repository, so `apt upgrade` keeps tw up to date (*available once the signing key is published*):
+
+```sh
+curl -fsSL https://shariffcc.github.io/toolwright/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/toolwright.gpg
+echo "deb [signed-by=/usr/share/keyrings/toolwright.gpg] https://shariffcc.github.io/toolwright stable main" | sudo tee /etc/apt/sources.list.d/toolwright.list
+sudo apt update && sudo apt install toolwright
+```
+
 Or install the `.deb` yourself from the [releases page](https://github.com/shariffcc/toolwright/releases):
 
 ```sh
@@ -71,21 +79,31 @@ Then run `tw` to see every command. Shell completion for bash, zsh and fish: see
 | [`tw ports`](docs/ports.md) | What is listening on which port, with its process, user and Docker container |
 | [`tw ports kill <port>`](docs/ports.md) | Safely stop whatever holds a port |
 | [`tw disk [path]`](docs/disk.md) | What is using space, with known space hogs; pick what to delete |
-| [`tw clean`](docs/clean.md) | Free space: apt cache, old logs, old kernels, snaps, Docker, `node_modules`, caches |
-| [`tw repos [dir]`](docs/repos.md) | Status of all your git repos; `tw repos pull` updates the clean ones |
+| [`tw clean`](docs/clean.md) | Free space: apt cache, old logs, old kernels, snaps, Docker, `node_modules`, caches; old Trash items with `--only trash` |
+| [`tw dupes [dir]`](docs/dupes.md) | Duplicate files, biggest waste first; delete the extra copies you pick |
+| [`tw snapshot`](docs/snapshot.md) | Save the machine's state (ports, packages, services, jobs, containers) and diff it later |
+| [`tw repos [dir]`](docs/repos.md) | Status of all your git repos; `tw repos pull` updates the clean ones, `tw repos prune` deletes merged branches |
 | [`tw env [dir]`](docs/env.md) | Check `.env` against `.env.example`, and catch secrets before you commit |
 | [`tw ssl <domain>`](docs/ssl.md) | Certificate expiry, issuer, chain and TLS version |
-| [`tw proc [query]`](docs/proc.md) | Top processes by CPU (measured now, not since start) or memory, with a fuzzy filter |
+| [`tw proc [query]`](docs/proc.md) | Top processes by CPU (measured now, not since start) or memory, with a fuzzy filter; `tw proc kill` stops one safely |
 | [`tw service [name]`](docs/service.md) | Failed and crash-looping services; one service with its last log lines |
 | [`tw cron`](docs/cron.md) | Every crontab job and systemd timer in plain English, with its next run |
 | [`tw updates`](docs/updates.md) | Pending apt updates, security first, and whether a reboot is needed; offline |
 | [`tw docker`](docs/docker.md) | Containers with health, restarts, CPU and memory; images, volumes and Docker's disk use |
 | [`tw boot`](docs/boot.md) | Why startup is slow: boot phases, slowest units, critical chain |
+| [`tw logs <source...>`](docs/logs.md) | Tail files and systemd units together, merged by time; filter by regex, time and level; follow |
+| [`tw ssh`](docs/ssh.md) | SSH keys and their permissions, authorized keys, config hosts and failed logins |
+| [`tw net`](docs/net.md) | Interfaces, gateways, DNS servers, public IP and latency |
+| [`tw dns <domain>`](docs/dns.md) | Ask many resolvers at once and see where they disagree |
+| [`tw http <url>`](docs/http.md) | Status, redirects, timings, TLS and security headers of a URL |
+| [`tw share <file\|dir>`](docs/share.md) | Share a file or folder on your LAN with a link and QR code; `--receive` accepts uploads |
+| [`tw save` / `tw run` / `tw saved`](docs/save.md) | Bookmark long commands with placeholders and run them safely |
+| [`tw history [query]`](docs/history.md) | Search your bash, zsh and fish history and pick a command |
 | [`tw audit`](docs/audit.md) | What tw changed and what AI agents asked over MCP, from the audit log |
 | [`tw mcp`](docs/mcp.md) | Let AI agents (Claude Code and other MCP clients) inspect this machine with read-only tools |
 | [`tw doctor`](docs/doctor.md) | Check your setup and suggest fixes |
 | [`tw config`](docs/config.md) | Create, show or edit the config file (optional) |
-| [`tw version`](docs/version.md) | Version and build information |
+| [`tw version`](docs/version.md) | Version and build information; `--check` looks for a newer release |
 
 ## Examples
 
@@ -110,7 +128,7 @@ Estimated space freed: 1.7 GiB
 ```
 
 <details>
-<summary>More examples: sys, disk, repos, env, ssl, proc, service, cron, updates, docker, boot, audit, doctor, config, completion, version</summary>
+<summary>More examples: sys, disk, repos, env, ssl, proc, service, cron, updates, docker, boot, audit, doctor, config, completion, version, logs, ssh, net, dns, http, save/run, history, dupes, snapshot, share</summary>
 
 ```console
 $ tw sys
@@ -293,6 +311,140 @@ tw 1.0.0
   go:       go1.27.5
   platform: linux/amd64
 ```
+
+```console
+$ tw logs app.log worker.log
+app.log    | 2026-12-13T09:00:00Z started on :8080
+worker.log | 2026-12-13T09:02:00Z worker: job 41 done
+app.log    | 2026-12-13T09:05:00Z level=error msg="db timeout"
+worker.log | 2026-12-13T09:06:00Z worker: WARN job 42 slow
+```
+
+```console
+$ tw ssh
+~/.ssh  0700  ok
+
+KEY                      TYPE     BITS  FINGERPRINT                                         PASSPHRASE  MODE    COMMENT
+~/.ssh/deploy (no .pub)  ED25519  256   SHA256:Fl4J3iuFedERz26fPwn63QQeHb+/AygfqmK0TlDe6Bk  unknown     0644 !  -
+~/.ssh/id_ed25519        ED25519  256   SHA256:aTexs+oRQoHs9VKpsFnbpxVvafjIiQg0uqoAy2q6hJw  yes         0600    you@laptop
+~/.ssh/deploy: group/others have access (chmod 600 /home/you/.ssh/deploy)
+
+Failed logins (24h, journal): none
+tw: 1 unsafe permission problem(s) in /home/you/.ssh
+```
+
+```console
+$ tw net
+INTERFACE  STATE  MAC                IPV4             IPV6
+eth0       up     52:54:00:12:34:56  192.168.1.20/24  fe80::5054:ff:fe12:3456/64
+
+  gateway:     192.168.1.1 (eth0), fe80::1 (eth0)
+  dns:         127.0.0.53 (systemd-resolved stub)
+  upstream:    192.168.1.1 (eth0)
+  public ipv4: 203.0.113.7
+  latency:     1.1.1.1:443 12.3 ms, 8.8.8.8:443 14.0 ms
+```
+
+```console
+$ tw dns example.com --type a,mx
+example.com.  (3 resolvers)
+TYPE  STATUS    ANSWER                  TTL      RESOLVERS
+A     agree     192.0.2.1               120-300  all 3
+MX    CONFLICT  10 mx1.example.com.     3600     cloudflare
+                20 mx2.example.com.
+                10 old-mx.example.com.  60       google
+```
+
+```console
+$ tw http example.com
+GET https://example.com
+  status:        200 OK  HTTP/2.0
+  timing:        dns 381.8 ms · connect 7.9 ms · tls 27.7 ms · first byte 435.5 ms · total 436.2 ms
+  tls:           TLS 1.3, certificate 70 days left
+  server:        cloudflare
+  content type:  text/html; charset=utf-8
+  body:          577 B
+```
+
+```console
+$ tw save deploy "ssh {host} 'cd app && git pull'" --description "pull the app"
+✓ saved deploy; run it with: tw run deploy host=...
+$ tw run deploy host=prod
+· $ ssh prod 'cd app && git pull'
+$ tw saved
+NAME    COMMAND                                              PLACEHOLDERS          DESCRIPTION
+deploy  ssh {host} 'cd app && git pull'                      host                  pull the app
+logs    journalctl -u {unit:nginx} -n {lines:50} --no-pager  unit=nginx, lines=50  -
+```
+
+Values never pass through the shell: `host=prod` reaches the command as one literal argument.
+
+```console
+$ tw history docker --list
+docker compose logs -f web
+docker login -u bot -p [redacted] ghcr.io
+$ $(tw history docker)      # on a terminal: pick one, it is printed for the shell to run
+```
+
+```console
+$ tw repos prune ~/work --dry-run
+Plan: delete 1 merged branch(es) in 1 repo(s)
+#  ACTION                                                            TARGET                        SIZE  STATUS
+1  git branch -d develop in api (merged into origin/main)            /home/you/work/api:develop          protected ([repos] protected_branches)
+2  git branch -d fix/login in api (merged into origin/main)          /home/you/work/api:fix/login        ready
+3  branch spike in api (upstream gone, not merged into origin/main)  /home/you/work/api:spike            not merged: delete it yourself
+· dry run: nothing was changed
+```
+
+```console
+$ tw dupes
+~ · 3 extra copies in 2 groups · 7.5 MiB wasted
+Keep rule: oldest modification time, then shortest path, then alphabetical
+
+3 copies of 3.0 MiB · 6.0 MiB wasted
+COPY   PATH                       MODIFIED
+keep   ~/Pictures/2024/beach.jpg  2024-07-14 16:20
+extra  ~/Downloads/beach.jpg      2026-12-14 18:47
+extra  ~/Downloads/beach (1).jpg  2026-12-14 18:47
+
+2 copies of 1.5 MiB · 1.5 MiB wasted
+COPY   PATH                    MODIFIED
+keep   ~/Downloads/report.pdf  2025-01-03 09:12
+extra  ~/Desktop/report.pdf    2026-12-14 18:47
+```
+
+`tw dupes --delete` opens a picker where every extra copy starts unselected; `--yes` alone deletes nothing.
+
+```console
+$ tw snapshot before-upgrade
+✓ saved /home/you/.local/state/toolwright/snapshots/20261214T125341Z-before-upgrade.json
+  kernel:     1
+  ports:      43
+  packages:   2879
+  services:   262
+  jobs:       46
+  containers: 9
+  mounts:     7
+  users:      3
+  as root:    no (run with sudo to see every crontab and process name)
+$ sudo apt upgrade
+$ tw snapshot diff --check
+20261214T125341Z-before-upgrade.json → now
+...
+```
+
+```console
+$ tw share report.pdf --pin --once
+Sharing report.pdf (470.8 KiB) until 09:10:00, once
+  http://192.168.1.5:43121/k5ufq3s2xw7c4mjnrphv6ebtla/
+  PIN: 042917
+█████████████████████████████████
+██ ▄▄▄▄▄ ██▀▄ ██▄ ▀██  █ ▄▄▄▄▄ ██
+...
+· plain HTTP: anyone on this network can see the transfer. Ctrl-C stops sharing
+```
+
+`tw share --receive` shows an upload form instead; files land only in `~/Downloads/tw-share` and are never overwritten.
 </details>
 
 ## Safety
@@ -305,7 +457,7 @@ Every command that deletes, stops or overwrites something:
 4. refuses instead of hanging when there is no terminal to ask on,
 5. logs each action to `~/.local/state/toolwright/`.
 
-`tw ports kill` never touches PID 1, kernel threads or containers. `tw disk` and `tw clean` refuse system folders and mount points. With `sudo`, paths like your home and caches still point to your user, not `/root`.
+`tw ports kill` and `tw proc kill` never touch PID 1, kernel threads or tw itself, and re-check a process just before signalling it. `tw disk` and `tw clean` refuse system folders and mount points. With `sudo`, paths like your home and caches still point to your user, not `/root`.
 
 ## Scripts and AI agents
 
@@ -351,11 +503,13 @@ $ claude mcp add toolwright -- tw mcp
 | Exit | Code | Meaning |
 |---|---|---|
 | 0 | | Success |
-| 1 | `internal`, `not_found` | General error, or the thing to act on doesn't exist (e.g. `tw ports kill` on a port nobody uses) |
+| 1 | `internal`, `not_found`, `network_unavailable` | General error, the thing to act on doesn't exist (e.g. `tw ports kill` on a port nobody uses), or no network at all for `net`, `dns`, `http`, `version --check` |
 | 2 | `usage` | Bad usage or arguments |
-| 3 | `check_failed` | A check failed (`tw ssl`, `tw env`): handy in CI |
+| 3 | `check_failed` | A check failed (`tw ssl`, `tw env`, `tw service`, `tw updates`, `tw dns`, `tw http`, `tw ssh`, `tw snapshot diff --check`): handy in CI |
 | 4 | `permission_denied` | Needs more permissions (try `sudo`) |
 | 5 | `aborted`, `confirmation_required` | Cancelled, or needed a confirmation it couldn't ask for |
+
+`tw run` is the one exception: it exits with the saved command's own exit status.
 </details>
 
 ## Good to know

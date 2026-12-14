@@ -318,18 +318,30 @@ html:not(.js) .prompt, html:not(.js) .chips, html:not(.js) .keys { display: none
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/sys.md">sys</a><span>Host, CPU, memory, disks, temperature and battery at a glance</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ports.md">ports</a><span>What is listening on which port; <code>ports kill</code> stops it safely</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/disk.md">disk</a><span>What is using your space; pick what to delete</span>
-          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/clean.md">clean</a><span>Free space: apt cache, old logs and kernels, snaps, Docker, caches</span>
-          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/repos.md">repos</a><span>Every git repo at a glance; <code>repos pull</code> updates the clean ones</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/clean.md">clean</a><span>Free space: apt cache, old logs and kernels, snaps, Docker, caches; old Trash with <code>--only trash</code></span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/dupes.md">dupes</a><span>Duplicate files, biggest waste first; delete the extra copies you pick</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/repos.md">repos</a><span>Every git repo at a glance; <code>repos pull</code> updates, <code>repos prune</code> deletes merged branches</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/env.md">env</a><span>Check <code>.env</code> against <code>.env.example</code>; catch secrets before a commit</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ssl.md">ssl</a><span>When a certificate expires, its issuer, chain and TLS version</span>
-          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/proc.md">proc</a><span>Top processes by CPU or memory, with a fuzzy search</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/net.md">net</a><span>Interfaces, gateways, DNS servers, public IP and latency</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/dns.md">dns</a><span>Ask many resolvers at once and see where they disagree</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/http.md">http</a><span>Status, redirects, timings, TLS and security headers of a URL</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/share.md">share</a><span>Share a file or folder on your LAN with a link and QR code</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/proc.md">proc</a><span>Top processes by CPU or memory, with a fuzzy search; <code>proc kill</code> stops one safely</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/docker.md">docker</a><span>Containers with health, restarts, CPU and memory; images, volumes and disk use</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/service.md">service</a><span>Failed or restarting systemd services, and one service with its logs</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/updates.md">updates</a><span>Pending apt updates, security first; whether a reboot is needed</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/cron.md">cron</a><span>Every cron job and systemd timer in plain English, with its next run</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/boot.md">boot</a><span>Why startup is slow: boot phases, slowest units, critical chain</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/logs.md">logs</a><span>Tail files and systemd units together, merged by time; follow them</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/ssh.md">ssh</a><span>SSH keys and permissions, authorized keys, hosts and failed logins</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/snapshot.md">snapshot</a><span>Save the machine's state now and see what changed later</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/mcp.md">mcp</a><span>Let AI agents like Claude Code inspect this machine, read-only</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/audit.md">audit</a><span>Every destructive action and AI agent call tw has made</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/save.md">save</a><span>Bookmark a long command with <code>{placeholders}</code>; <code>run</code> fills them in safely</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/save.md">run</a><span>Run a saved command; values never pass through the shell</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/save.md">saved</a><span>List saved commands; <code>saved rm</code> removes one</span>
+          <a href="https://github.com/shariffcc/toolwright/blob/main/docs/history.md">history</a><span>Search your bash, zsh and fish history and pick a command</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/doctor.md">doctor</a><span>Check your setup and suggest fixes</span>
           <a href="https://github.com/shariffcc/toolwright/blob/main/docs/config.md">config</a><span>Create, show or edit the config file (optional)</span>
         </div>
@@ -364,6 +376,10 @@ html:not(.js) .prompt, html:not(.js) .chips, html:not(.js) .keys { display: none
     <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/shariffcc/toolwright/main/scripts/install.sh | sh</span></span><button class="copy" type="button" data-copy="install-cmd">copy</button></div>
     <p class="m">Downloads the .deb for your machine from the latest release, verifies its checksum and installs it with apt. If another program already owns /usr/bin/tw, only <span class="c">toolwright</span> is installed. Run it again to upgrade.</p>
 
+    <h2># Or the APT repository <span class="m">(available once the signing key is published)</span></h2>
+    <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="apt-cmd">curl -fsSL https://shariffcc.github.io/toolwright/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/toolwright.gpg &amp;&amp; echo "deb [signed-by=/usr/share/keyrings/toolwright.gpg] https://shariffcc.github.io/toolwright stable main" | sudo tee /etc/apt/sources.list.d/toolwright.list &amp;&amp; sudo apt update &amp;&amp; sudo apt install toolwright</span></span><button class="copy" type="button" data-copy="apt-cmd">copy</button></div>
+    <p class="m">Then <span class="c">apt upgrade</span> keeps tw up to date.</p>
+
     <h2># Or the .deb yourself</h2>
     <p>Grab <code>toolwright_&lt;version&gt;_amd64.deb</code> (or <code>arm64</code>) from the <a href="https://github.com/shariffcc/toolwright/releases/latest" target="_blank" rel="noopener">latest release</a>, then:</p>
     <div class="copyline"><span><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c" id="deb-cmd">sudo apt install ./toolwright_*_amd64.deb</span></span><button class="copy" type="button" data-copy="deb-cmd">copy</button></div>
@@ -393,9 +409,9 @@ html:not(.js) .prompt, html:not(.js) .chips, html:not(.js) .keys { display: none
     <div class="line"><span class="ps"><span class="arrow">➜</span>  <span class="cwd">~</span></span> <span class="c">tw version --json</span></div>
 <pre>{
   <span class="o">"tool"</span>: "version",
-  <span class="o">"version"</span>: "1.1.0",
+  <span class="o">"version"</span>: "1.2.0",
   <span class="o">"ok"</span>: <span class="ok">true</span>,
-  <span class="o">"data"</span>: { "version": "1.1.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
+  <span class="o">"data"</span>: { "version": "1.2.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
   <span class="o">"warnings"</span>: [],
   <span class="o">"error"</span>: null
 }</pre>
@@ -550,12 +566,75 @@ Other MCP clients: add this to their JSON config:
   }
 }
 <span class="m">· tw never edits these config files itself</span></pre></template>
-<template id="out-version"><pre>tw 1.1.0 (go1.27.5, linux/amd64)</pre></template>
+<template id="out-logs"><pre>app.log    | 2026-12-13T09:00:00Z started on :8080
+worker.log | 2026-12-13T09:02:00Z worker: job 41 done
+app.log    | 2026-12-13T09:05:00Z level=error msg="db timeout"
+worker.log | 2026-12-13T09:06:00Z worker: WARN job 42 slow</pre></template>
+<template id="out-ssh"><pre>~/.ssh  0700  ok
+
+<span class="m">KEY                TYPE     BITS  FINGERPRINT                                         PASSPHRASE  MODE  COMMENT</span>
+~/.ssh/id_ed25519  ED25519  256   SHA256:aTexs+oRQoHs9VKpsFnbpxVvafjIiQg0uqoAy2q6hJw  yes         0600  you@laptop
+
+Failed logins (24h, journal): none</pre></template>
+<template id="out-net"><pre><span class="m">INTERFACE  STATE  MAC                IPV4             IPV6</span>
+eth0       up     52:54:00:12:34:56  192.168.1.20/24  fe80::5054:ff:fe12:3456/64
+
+  gateway:     192.168.1.1 (eth0)
+  dns:         127.0.0.53 (systemd-resolved stub)
+  upstream:    192.168.1.1 (eth0)
+  public ipv4: 203.0.113.7
+  latency:     1.1.1.1:443 12.3 ms, 8.8.8.8:443 14.0 ms</pre></template>
+<template id="out-dns"><pre>example.com.  (3 resolvers)
+<span class="m">TYPE  STATUS    ANSWER                  TTL      RESOLVERS</span>
+A     agree     192.0.2.1               120-300  all 3
+MX    CONFLICT  10 mx1.example.com.     3600     cloudflare
+                20 mx2.example.com.
+                10 old-mx.example.com.  60       google</pre></template>
+<template id="out-http"><pre>GET https://example.com
+  status:        200 OK  HTTP/2.0
+  timing:        dns 21.8 ms · connect 7.9 ms · tls 27.7 ms · first byte 75.5 ms · total 76.2 ms
+  tls:           TLS 1.3, certificate 70 days left
+  server:        cloudflare
+  content type:  text/html; charset=utf-8
+  body:          577 B</pre></template>
+<template id="out-saved"><pre><span class="m">NAME    COMMAND                                              PLACEHOLDERS          DESCRIPTION</span>
+deploy  ssh {host} 'cd app &amp;&amp; git pull'                      host                  pull the app
+logs    journalctl -u {unit:nginx} -n {lines:50} --no-pager  unit=nginx, lines=50  -</pre></template>
+<template id="out-history"><pre>docker compose logs -f web
+docker login -u bot -p [redacted] ghcr.io
+docker ps -a</pre></template>
+<template id="out-dupes"><pre>~ · 3 extra copies in 2 groups · 7.5 MiB wasted
+Keep rule: oldest modification time, then shortest path, then alphabetical
+
+3 copies of 3.0 MiB · 6.0 MiB wasted
+<span class="m">COPY   PATH                       MODIFIED</span>
+keep   ~/Pictures/2024/beach.jpg  2024-07-14 16:20
+extra  ~/Downloads/beach.jpg      2026-12-14 18:47
+extra  ~/Downloads/beach (1).jpg  2026-12-14 18:47</pre></template>
+<template id="out-repos-prune"><pre>Plan: delete 1 merged branch(es) in 1 repo(s)
+<span class="m">#  ACTION                                                    TARGET                        STATUS</span>
+1  git branch -d develop in api (merged into origin/main)    /home/you/work/api:develop    protected
+2  git branch -d fix/login in api (merged into origin/main)  /home/you/work/api:fix/login  ready
+<span class="m">· dry run: nothing was changed</span></pre></template>
+<template id="out-snapshot"><pre>✓ saved ~/.local/state/toolwright/snapshots/20261214T125341Z-before-upgrade.json
+  kernel:     1
+  ports:      43
+  packages:   2879
+  services:   262
+  jobs:       46
+  containers: 9
+  mounts:     7
+  users:      3</pre></template>
+<template id="out-share"><pre>Sharing report.pdf (470.8 KiB) until 09:10:00, once
+  http://192.168.1.5:43121/k5ufq3s2xw7c4mjnrphv6ebtla/
+  PIN: 042917
+<span class="m">· plain HTTP: anyone on this network can see the transfer. Ctrl-C stops sharing</span></pre></template>
+<template id="out-version"><pre>tw 1.2.0 (go1.27.5, linux/amd64)</pre></template>
 <template id="out-version-json"><pre>{
   <span class="o">"tool"</span>: "version",
-  <span class="o">"version"</span>: "1.1.0",
+  <span class="o">"version"</span>: "1.2.0",
   <span class="o">"ok"</span>: <span class="ok">true</span>,
-  <span class="o">"data"</span>: { "version": "1.1.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
+  <span class="o">"data"</span>: { "version": "1.2.0", "go_version": "go1.27.5", "platform": "linux/amd64", <span class="m">...</span> },
   <span class="o">"warnings"</span>: [],
   <span class="o">"error"</span>: null
 }</pre></template>
@@ -591,11 +670,15 @@ Other MCP clients: add this to their JSON config:
     'tw env': 'env', 'tw ssl': 'ssl', 'tw proc': 'proc', 'tw docker': 'docker', 'tw service': 'service',
     'tw updates': 'updates', 'tw cron': 'cron', 'tw boot': 'boot', 'tw audit': 'audit',
     'tw mcp install claude': 'mcp', 'tw version': 'version', 'tw --version': 'version', 'tw version --json': 'version-json',
+    'tw logs': 'logs', 'tw ssh': 'ssh', 'tw net': 'net', 'tw dns': 'dns', 'tw http': 'http', 'tw saved': 'saved',
+    'tw history': 'history', 'tw dupes': 'dupes', 'tw repos prune --dry-run': 'repos-prune',
+    'tw snapshot before-upgrade': 'snapshot', 'tw share report.pdf --pin --once': 'share',
   };
   const FLAGS = {
-    clean: ['--dry-run', '--yes', '--only', '--skip'], ssl: ['example.com', '--warn-days'], proc: ['--sort', '--all', '--json'],
+    clean: ['--dry-run', '--yes', '--only', '--skip'], ssl: ['example.com', '--warn-days'], proc: ['kill', '--sort', '--all', '--json'],
     service: ['--user', '--all', '--json'], version: ['--json'], mcp: ['install', '--offline'], ports: ['kill', '--all', '--json'],
-    disk: ['--top', '--min-size'], repos: ['pull', '--dirty', '--fetch'], config: ['init', 'edit', 'show'], completion: ['bash', 'zsh', 'fish'],
+    disk: ['--top', '--min-size'], repos: ['pull', 'prune', '--dirty', '--fetch'], logs: ['-f', '-n', '--grep', '--since', '--level'],
+    dns: ['example.com', '--type', '--strict'], http: ['example.com', '--method'], net: ['--local'], dupes: ['--delete', '--min-size'], config: ['init', 'edit', 'show'], completion: ['bash', 'zsh', 'fish'],
   };
   const BUILTINS = ['help', 'clear', 'history', 'ls', 'pwd', 'whoami', 'date', 'uname', 'echo', 'cat', 'cd', 'man', 'docs', 'install', 'github', 'contribute', 'exit', 'sudo'];
   const FIRST = ['tw', 'toolwright', ...BUILTINS];

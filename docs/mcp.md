@@ -12,7 +12,7 @@ tw mcp install claude [--offline]
 
 | Flag | Meaning |
 |---|---|
-| `--offline` | hide the tools that use the network (`ssl`) |
+| `--offline` | hide the tools that use the network (`ssl`, `dns`, `http`); `net` stays but runs local-only (no public IP, no latency) |
 
 `tw mcp` is started by the MCP client, not by you. It reads JSON-RPC
 requests on stdin and writes answers on stdout until the client disconnects
@@ -48,7 +48,7 @@ Where only the `toolwright` name is installed (because another `tw` exists),
 
 ## Tools
 
-| Tool | Same as | Input (all optional) |
+| Tool | Same as | Input (all optional unless marked) |
 |---|---|---|
 | `sys` | `tw sys` | none |
 | `ports` | `tw ports [port]` | `port`, `all` |
@@ -63,13 +63,17 @@ Where only the `toolwright` name is installed (because another `tw` exists),
 | `cron` | `tw cron` | none |
 | `updates` | `tw updates` | none |
 | `docker` | `tw docker` | none |
-
-More tools arrive with later releases: `logs`, `net`, `dns`, `http` and
-`ssh` in v1.2, `snapshot` in v1.3.
+| `logs` | `tw logs <source...>` (no follow, at most 200 lines) | `sources` (required), `lines`, `grep`, `since`, `level`, `user` |
+| `ssh` | `tw ssh` (never returns key material) | none |
+| `net` | `tw net` (local-only with `--offline`) | `local`, `all` |
+| `dns` | `tw dns <domain>` (network) | `domain` (required), `types`, `resolvers`, `strict` |
+| `http` | `tw http <url>` (network) | `url` (required), `method` (`GET` or `HEAD`), `timeout_seconds` (at most 60) |
+| `snapshot` | `tw snapshot list` / `diff` (never saves or removes) | `action` (`list`, the default, or `diff`), `a` and `b` (diff only: a file name, a name, or a unique prefix; `a` defaults to the latest snapshot, `b` to now) |
 
 Each tool accepts only the options above. Options that write, run
 something or never end are left out: `repos` has no `fetch` (it would run
-`git fetch` and write refs), `ssl` has no `file` (it would read any file).
+`git fetch` and write refs), `ssl` has no `file` (it would read any file),
+`logs` has no `follow` (it never ends), and `http` has no `insecure`.
 An unknown option is refused with a `usage` error, not ignored.
 
 **`repos` and `env` stay inside your project folders.** Both run git, and
@@ -81,10 +85,25 @@ program that way. `git status` still applies a repository's own filters
 (`filter.*.clean` in its config), exactly as when you run `git status`
 yourself: only point tw at repositories you would run git in.
 
+**`logs` reads only log folders.** A source is a systemd unit, or a file whose
+real path (symlinks followed with `filepath.EvalSymlinks`) is under
+`/var/log` or a folder in `[mcp] logs_allow`; anything else is a `usage`
+error. At most 200 lines are returned.
+
+**Private targets.** Over MCP, `http` refuses to connect to loopback,
+link-local (including the cloud metadata address 169.254.169.254), private
+(RFC 1918, IPv6 ULA fc00::/7) and unspecified addresses, and so do the
+addresses given in `dns`'s `resolvers`. Set `[mcp] allow_private_targets =
+true` to allow them. For `http` the check is made on each resolved address
+right before connecting, redirects included, so a public name that resolves
+to 127.0.0.1 is refused too. A refused target is a `usage` error. The
+configured and system DNS resolvers are not restricted, and the CLI has no
+such limit.
+
 **Never exposed:** anything that kills, deletes, writes or runs: `ports
 kill`, `clean`, `disk` delete, `repos pull`, `env hook install`, `config`,
-and, as they arrive, `proc kill`, `repos prune`, `dupes`, `snapshot` create and
-remove, `save`/`run`/`saved`, `share`, and `history` (it can hold secrets).
+`proc kill`, `repos prune`, `dupes`, `snapshot` save and `rm`,
+`save`/`run`/`saved`, `share`, and `history` (it can hold secrets).
 
 ## Results
 

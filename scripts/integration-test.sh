@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Run every command (v1.0, and v1.1 as it is built) inside a throwaway container, including the real
+# Run every command (v1.0 to v1.2) inside a throwaway container, including the real
 # kill/delete paths that must never run on a developer's machine.
 #
 #   scripts/integration-test.sh debian:12 [path/to/static/tw]
 #
 # The binary (default bin/tw, built by `make build` with CGO_ENABLED=0) is
 # mounted read-only. The container is removed afterwards (--rm). It installs
-# git and netcat from the distro archive, so it needs network access.
+# git, netcat and curl from the distro archive, so it needs network access.
 set -euo pipefail
 
 image="${1:?usage: $0 <image> [binary]}"
@@ -17,7 +17,7 @@ echo "==> $image: integration tests"
 docker run --rm -v "$bin:/usr/local/bin/tw:ro" "$image" bash -euo pipefail -c '
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq >/dev/null
-  apt-get install -y -qq --no-install-recommends git netcat-openbsd ca-certificates >/dev/null
+  apt-get install -y -qq --no-install-recommends git netcat-openbsd ca-certificates curl >/dev/null
 
   fails=0
   # check NAME EXPECTED_EXIT CMD...: runs CMD, compares the exit code.
@@ -175,6 +175,160 @@ MCP
   has   "viewer shows MCP calls"                         sh -c "tw audit --caller mcp --json | grep -q mcp.sys"
   check "bad --caller is a usage error"                  2 tw audit --caller robot
 
+  # ---------------------------------------------------------------- v1.2
+  # This whole script is one single-quoted string, so a literal single
+  # quote is written as ${sq}.
+  sq=$(printf "\047")
+
+  echo "-- logs"
+  check "tw logs a file"                                 0 tw logs -n 5 /var/log/dpkg.log
+  has   "tw logs --json has entries"                     sh -c "tw logs --json -n 1 /var/log/dpkg.log | grep -q \"\\\"entries\\\"\""
+  check "tw logs on a missing file is not_found"         1 tw logs /nonexistent/x.log
+  check "tw logs a unit without systemd: warning, exit 0" 0 tw logs unit:nginx
+  check "tw logs -f stops cleanly on Ctrl-C"             0 timeout --preserve-status -s INT 1 tw logs -f /var/log/dpkg.log
+
+  echo "-- ssh"
+  check "tw ssh without ~/.ssh"                          0 tw ssh
+  mkdir -m 755 /root/.ssh
+  check "tw ssh: ~/.ssh open to others exits 3"          3 tw ssh
+  chmod 700 /root/.ssh
+  check "tw ssh: ~/.ssh 0700 exits 0"                    0 tw ssh
+  printf "%s\n" "-----BEGIN OPENSSH PRIVATE KEY-----" "x" "-----END OPENSSH PRIVATE KEY-----" > /root/.ssh/id_x
+  chmod 644 /root/.ssh/id_x
+  check "tw ssh: a group-readable private key exits 3"   3 tw ssh
+  has   "tw ssh never prints key material"               sh -c "! tw ssh --json 2>&1 | grep -q \"BEGIN OPENSSH\""
+  rm -f /root/.ssh/id_x
+
+  echo "-- net / dns / http / version --check (local targets only)"
+  check "tw net --local"                                 0 tw net --local
+  has   "net --local skips remote checks"                sh -c "tw net --local --json | grep -q \"\\\"local\\\": true\""
+  check "dns: no resolver reachable exits 1"             1 tw dns example.com --resolver 127.0.0.1:9 --type a --timeout 1s
+  check "dns: a URL is a usage error"                    2 tw dns https://example.com/
+  check "http: refused connection exits 3"               3 tw http http://127.0.0.1:9/ --timeout 2s
+  check "http: POST is a usage error"                    2 tw http http://127.0.0.1:9/ --method POST
+  has   "version without --check stays offline"          sh -c "! tw version --json | grep -q \"\\\"check\\\"\""
+
+  echo "-- save / run / saved"
+  check "tw save"                                        0 tw save itest-echo "printf %s {msg}" --description integration
+  has   "run passes a hostile value literally"           sh -c "test \"\$(tw run itest-echo \"msg=${sq}; touch /tmp/pwned; ${sq}\" 2>/dev/null)\" = \"${sq}; touch /tmp/pwned; ${sq}\""
+  has   "nothing extra ran"                              test ! -e /tmp/pwned
+  has   "commands.toml is 0600"                          sh -c "test \"\$(stat -c %a /root/.config/toolwright/commands.toml)\" = 600"
+  check "placeholder in single quotes is refused"        2 tw save itest-bad "echo ${sq}{x}${sq}"
+  check "tw save a failing command"                      0 tw save itest-fail "exit {code}"
+  check "tw run exits with the command status"           7 tw run itest-fail code=7
+  check "tw run with a missing value is usage"           2 tw run itest-fail
+  check "tw save replace without tty/--yes refuses"      5 tw save itest-fail "exit 0"
+  has   "tw saved lists it"                              sh -c "tw saved --json | grep -q \"\\\"name\\\": \\\"itest-echo\\\"\""
+  check "tw saved rm --dry-run"                          0 tw saved rm itest-echo --dry-run
+  has   "still saved after dry run"                      sh -c "tw saved --json | grep -q itest-echo"
+  check "tw saved rm --yes"                              0 tw saved rm itest-echo --yes
+  check "tw saved rm of a missing name is not_found"     1 tw saved rm itest-echo --yes
+
+  echo "-- history"
+  printf "#1700000000\ndocker ps\n#1700000100\nls -la\n" > /tmp/itest-hist
+  has   "history filters bash history"                   sh -c "HISTFILE=/tmp/itest-hist tw history --list docker | grep -qx \"docker ps\""
+  has   "history --json, newest first"                   sh -c "HISTFILE=/tmp/itest-hist tw history --json | grep -q \"\\\"command\\\": \\\"ls -la\\\"\""
+
+  echo "-- proc kill"
+  # A copied sleep with a unique name: as root, "tw proc kill sleep" would
+  # hit every sleep in the container.
+  cp "$(command -v sleep)" /tmp/tw-int-sleeper
+  /tmp/tw-int-sleeper 300 & spid=$!
+  /tmp/tw-int-sleeper 300 & spid2=$!
+  sleep 0.3
+  check "tw proc kill <pid> --dry-run"                   0 tw proc kill $spid --dry-run
+  has   "sleeper alive after dry run"                    kill -0 $spid
+  check "tw proc kill without tty/--yes refuses"         5 tw proc kill $spid
+  has   "sleeper alive after refusal"                    kill -0 $spid
+  check "tw proc kill <pid> --yes"                       0 tw proc kill $spid --yes
+  wait $spid 2>/dev/null || true
+  has   "sleeper is gone"                                sh -c "! kill -0 $spid 2>/dev/null"
+  check "tw proc kill <name> --yes"                      0 tw proc kill tw-int-sleeper --yes
+  wait $spid2 2>/dev/null || true
+  has   "second sleeper is gone"                         sh -c "! kill -0 $spid2 2>/dev/null"
+  check "tw proc kill 1 --yes is refused (nothing run)"  0 tw proc kill 1 --yes
+  has   "pid 1 still running"                            kill -0 1
+  check "tw proc kill unknown name"                      1 tw proc kill no-such-proc-xyz --yes
+
+  echo "-- repos prune"
+  git init -q --bare /tmp/origin.git
+  git clone -q /tmp/origin.git /root/prune/app 2>/dev/null
+  cd /root/prune/app
+  git commit -q --allow-empty -m init && git push -q -u origin main
+  git remote set-head origin main
+  git branch merged && git branch develop
+  git checkout -q -b wip && git commit -q --allow-empty -m wip && git checkout -q main
+  cd /
+  check "tw repos prune --dry-run"                       0 tw repos prune /root/prune --dry-run
+  has   "merged branch kept by dry run"                  git -C /root/prune/app rev-parse -q --verify refs/heads/merged
+  check "tw repos prune without tty/--yes refuses"       5 tw repos prune /root/prune
+  check "tw repos prune --yes"                           0 tw repos prune /root/prune --yes
+  has   "merged branch deleted"                          sh -c "! git -C /root/prune/app rev-parse -q --verify refs/heads/merged"
+  has   "protected and unmerged branches kept"           sh -c "git -C /root/prune/app rev-parse -q --verify refs/heads/develop && git -C /root/prune/app rev-parse -q --verify refs/heads/wip"
+  has   "remote untouched"                               git --git-dir=/tmp/origin.git rev-parse -q --verify refs/heads/main
+
+  echo "-- clean: thumbnails, trash"
+  mkdir -p /root/.cache/thumbnails/normal && head -c 64K /dev/urandom > /root/.cache/thumbnails/normal/a.png
+  T=/root/.local/share/Trash; mkdir -p $T/files $T/info
+  echo old > $T/files/old.txt
+  printf "[Trash Info]\nPath=/root/old.txt\nDeletionDate=%s\n" "$(date -d "-40 days" +%Y-%m-%dT%H:%M:%S)" > $T/info/old.txt.trashinfo
+  check "tw clean (user categories) --yes"               0 tw clean --skip apt,packages,kernels,journal,snaps,docker --yes
+  has   "thumbnails cache removed"                       test ! -e /root/.cache/thumbnails
+  has   "trash is not a default category"                test -e $T/files/old.txt
+  check "tw clean --only trash --dry-run"                0 tw clean --only trash --dry-run
+  has   "trash kept by dry run"                          test -e $T/files/old.txt
+  has   "tw clean --only trash --yes"                    sh -c "tw clean --only trash --json --yes | grep -q clean.trash.old.txt"
+  has   "old trash item and its .trashinfo removed"      sh -c "test ! -e $T/files/old.txt && test ! -e $T/info/old.txt.trashinfo"
+
+  echo "-- dupes"
+  D=$(mktemp -d); head -c 2M /dev/urandom > $D/a.bin; cp $D/a.bin $D/b.bin
+  has   "tw dupes finds the copy"                        sh -c "tw dupes $D --json | grep -q \"\\\"duplicate_files\\\": 1\""
+  check "tw dupes --delete --yes"                        0 tw dupes $D --delete --yes
+  has   "--yes deletes nothing (copies are opt-in)"      sh -c "test -e $D/a.bin && test -e $D/b.bin"
+
+  echo "-- snapshot"
+  check "tw snapshot base"                               0 tw snapshot base
+  check "snapshot diff --check right after saving"       0 tw snapshot diff base --check
+  has   "tw snapshot list shows it"                      sh -c "tw snapshot list --json | grep -q \"\\\"name\\\": \\\"base\\\"\""
+  check "invalid snapshot name"                          2 tw snapshot ../x
+  nc -lk 127.0.0.1 4568 >/dev/null 2>&1 & snapnc=$!
+  sleep 0.5
+  check "snapshot diff --check sees a new port"          3 tw snapshot diff base --check
+  kill $snapnc; wait $snapnc 2>/dev/null || true
+  check "tw snapshot rm --dry-run"                       0 tw snapshot rm base --dry-run
+  has   "snapshot kept by dry run"                       sh -c "ls /root/.local/state/toolwright/snapshots/*-base.json"
+  check "tw snapshot rm without tty/--yes refuses"       5 tw snapshot rm base
+  check "tw snapshot rm --yes"                           0 tw snapshot rm base --yes
+  has   "snapshot gone"                                  sh -c "! ls /root/.local/state/toolwright/snapshots/*-base.json 2>/dev/null"
+
+  echo "-- share (loopback only)"
+  shareurl() { for i in $(seq 50); do grep -q "\"url\"" "$1" 2>/dev/null && break; sleep 0.1; done; grep -o "http://[^\"]*" "$1"; }
+  echo shared-content > /tmp/sharefile; echo hi > /tmp/small
+  check "share refuses --bind 0.0.0.0"                   2 tw share /tmp/sharefile --bind 0.0.0.0
+  check "share refuses --bind ::ffff:0.0.0.0"            2 tw share /tmp/sharefile --bind ::ffff:0.0.0.0
+  mkdir -p /tmp/zd && echo a > /tmp/zd/a && echo s > /tmp/zd/.env
+  check "share of a folder --dry-run"                    0 tw share /tmp/zd --bind 127.0.0.1 --dry-run
+  tw share /tmp/sharefile --bind 127.0.0.1 --json --once --expire 30s > /tmp/share.json 2>/dev/null & sharepid=$!
+  url=$(shareurl /tmp/share.json)
+  has   "share: no token is a 404"                       sh -c "curl -s -o /dev/null -w %{http_code} ${url%/*/}/sharefile | grep -qx 404"
+  has   "share: download with the token"                 sh -c "curl -s $url | grep -qx shared-content"
+  set +e; wait $sharepid; rc=$?; set -e
+  has   "share --once exits 0 after one download"        test "$rc" = 0
+  tw share /tmp/sharefile --bind 127.0.0.1 --json --pin --expire 30s > /tmp/pin.json 2>/dev/null & pinpid=$!
+  url=$(shareurl /tmp/pin.json); pin=$(grep -o "\"pin\": \"[0-9]*\"" /tmp/pin.json | grep -o "[0-9]\{6\}")
+  has   "share --pin: nothing without the PIN"           sh -c "! curl -s $url | grep -q shared-content"
+  has   "share --pin: file after the PIN"                sh -c "curl -s -c /tmp/jar --data pin=$pin ${url}pin >/dev/null && curl -s -b /tmp/jar $url | grep -qx shared-content"
+  kill $pinpid; set +e; wait $pinpid; rc=$?; set -e
+  has   "share stopped by SIGTERM exits 0"               test "$rc" = 0
+  tw share --receive /tmp/inbox --bind 127.0.0.1 --json --max-size 10 --expire 30s > /tmp/recv.json 2>/dev/null & recvpid=$!
+  url=$(shareurl /tmp/recv.json)
+  has   "receive: traversal name lands in the folder"    sh -c "curl -s -o /dev/null -F \"file=@/tmp/small;filename=../../evil.txt\" $url && test -f /tmp/inbox/evil.txt && test ! -e /evil.txt && test ! -e /tmp/evil.txt"
+  has   "receive: a clash gets (1)"                      sh -c "curl -s -o /dev/null -F \"file=@/tmp/small;filename=evil.txt\" $url && test -f \"/tmp/inbox/evil (1).txt\""
+  has   "receive: files are 0600"                        sh -c "stat -c %a /tmp/inbox/evil.txt | grep -qx 600"
+  has   "receive: over --max-size is 413"                sh -c "curl -s -o /dev/null -w %{http_code} -F \"file=@/tmp/sharefile;filename=big.txt\" $url | grep -qx 413"
+  has   "receive: no partial file left"                  test ! -e /tmp/inbox/big.txt
+  kill $recvpid; wait $recvpid 2>/dev/null || true
+
   if [[ $fails -gt 0 ]]; then echo "$fails check(s) failed"; exit 1; fi
 '
 echo "==> $image: OK"
@@ -229,6 +383,11 @@ docker exec -i "$name" bash -euo pipefail <<'BOOTED'
   check "--user as root without sudo is a usage error"   2 tw service --user
   echo "  (info) tester without sudo sees this many of the job's lines:" \
     "$(runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/$uid tw service --user twjob.service --json 2>/dev/null | grep -c tw-hello-from-job || true)"
+
+  echo "-- logs on a real journal"
+  has   "tw logs a unit"                                 sh -c "tw logs --plain -n 5 systemd-journald | grep -q \"systemd-journald |\""
+  has   "tw logs --user twjob through sudo"              sh -c "SUDO_USER=tester tw logs --user --json twjob.service | grep -q tw-hello-from-job"
+  check "tw logs -f on a unit stops cleanly on Ctrl-C"   0 timeout --preserve-status -s INT 2 tw logs -f -n 1 unit:systemd-journald
 
   if [[ $fails -gt 0 ]]; then echo "$fails check(s) failed"; exit 1; fi
 BOOTED

@@ -30,10 +30,10 @@ import (
 // mcpExposed is PLAN.md §5.7's read-only list, limited to the tools built so
 // far. A new command adds its name here in the step that builds it; a
 // destructive or never-exposed command must never appear.
-var mcpExposed = []string{"audit", "boot", "cron", "disk", "docker", "env", "ports", "proc", "repos", "service", "ssl", "sys", "updates"}
+var mcpExposed = []string{"audit", "boot", "cron", "disk", "dns", "docker", "env", "http", "logs", "net", "ports", "proc", "repos", "service", "snapshot", "ssh", "ssl", "sys", "updates"}
 
 // mcpNetwork are the exposed tools that use the network: --offline hides them.
-var mcpNetwork = []string{"ssl"}
+var mcpNetwork = []string{"dns", "http", "ssl"} // net stays with --offline, local-only
 
 // neverExposed are commands PLAN.md §5.7 forbids over MCP.
 var neverExposed = []string{"kill", "clean", "pull", "prune", "hook", "config", "dupes", "save", "run", "saved", "share", "history"}
@@ -86,8 +86,12 @@ func TestMCPExposesExactlyTheReadOnlyTools(t *testing.T) {
 	_, cs := connect(t, setupApp(t), false)
 	names := toolNames(t, cs)
 	assert.ElementsMatch(t, mcpExposed, names)
+	// Substring match, so a tool named e.g. "proc_kill" or "repos_prune"
+	// would be caught too, not only one named exactly "kill".
 	for _, forbidden := range neverExposed {
-		assert.NotContains(t, names, forbidden)
+		for _, name := range names {
+			assert.NotContains(t, name, forbidden, "MCP tool %q looks like a forbidden command", name)
+		}
 	}
 }
 

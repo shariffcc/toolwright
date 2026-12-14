@@ -49,7 +49,7 @@ func newMCPCmd(a *app) *cobra.Command {
 			return srv.Serve(cmd.Context(), a.stdin, a.stdout)
 		},
 	}
-	cmd.Flags().BoolVar(&offline, "offline", false, "hide the tools that use the network (ssl)")
+	cmd.Flags().BoolVar(&offline, "offline", false, "hide the tools that use the network (ssl, dns, http; net runs local-only)")
 	cmd.AddCommand(newMCPInstallCmd(a))
 	return cmd
 }
@@ -279,6 +279,12 @@ func (a *app) newMCPServer(cfg config.Config, offline bool) *mcpserver.Server {
 		rep, warnings, err := t.dockerReport(ctx)
 		return mcpserver.Outcome{Data: rep, Warnings: warnings, Err: err}
 	})
+
+	// v1.2 tools, each in its own mcp_<name>.go.
+	registerLogsTools(srv, t, cfg, offline)
+	registerSSHTools(srv, t, cfg, offline)
+	registerNetTools(srv, t, cfg, offline)
+	registerSnapshotTools(srv, t, cfg, offline)
 
 	return srv
 }

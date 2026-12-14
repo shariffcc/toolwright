@@ -84,6 +84,10 @@ func execute(ctx context.Context, a *app, args []string) int {
 	root.SetErr(a.stderr)
 
 	err := root.ExecuteContext(ctx)
+	// tw run exits with the saved command's own exit status (PLAN §4).
+	if code, ok := runExitStatus(err); ok {
+		return code
+	}
 	if err != nil {
 		if a.out == nil {
 			// Flag parsing failed before setup ran, so build a renderer now.
@@ -158,6 +162,19 @@ func newRootCmd(a *app) *cobra.Command {
 		newUpdatesCmd(a),
 		newDockerCmd(a),
 		newMCPCmd(a),
+		// v1.2
+		newLogsCmd(a),
+		newSSHCmd(a),
+		newNetCmd(a),
+		newDNSCmd(a),
+		newHTTPCmd(a),
+		newSaveCmd(a),
+		newRunCmd(a),
+		newSavedCmd(a),
+		newHistoryCmd(a),
+		newDupesCmd(a),
+		newSnapshotCmd(a),
+		newShareCmd(a),
 	)
 	return root
 }
