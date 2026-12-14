@@ -1,0 +1,40 @@
+{
+  "tool": "history",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "query": "docker",
+    "matched": 4,
+    "entries": [
+      {
+        "command": "docker compose logs -f web",
+        "shell": "zsh",
+        "time": "2026-12-13T18:02:00Z"
+      },
+      {
+        "command": "docker login -u bot -p [redacted] ghcr.io",
+        "shell": "zsh",
+        "time": "2026-12-13T17:40:00Z",
+        "redacted": true
+      },
+      {
+        "command": "for c in $(docker ps -q); do\n  docker restart $c\ndone",
+        "shell": "bash"
+      }
+    ],
+    "sources": [
+      {
+        "shell": "zsh",
+        "path": "/home/you/.zsh_history",
+        "entries": 812
+      },
+      {
+        "shell": "bash",
+        "path": "/home/you/.bash_history",
+        "entries": 120
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null
+}

@@ -1,0 +1,4 @@
+NAME    COMMAND                                    PLACEHOLDERS          DESCRIPTION
+deploy  ssh {host} 'cd app && git pull'            host                  pull the app on a host
+logs    journalctl -u {unit:nginx} -n {lines:50}   unit=nginx, lines=50  -
+up      docker compose pull⏎ docker compose up -d  -                     -

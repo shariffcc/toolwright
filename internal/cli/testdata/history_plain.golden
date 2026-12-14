@@ -1,0 +1,3 @@
+docker compose logs -f web
+docker login -u bot -p [redacted] ghcr.io
+for c in $(docker ps -q); do⏎   docker restart $c⏎ done

@@ -1,0 +1,21 @@
+{
+  "tool": "run",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "name": "both",
+    "script": "__tw_1=\"${1}\"\nprintf 'out %s\\n' \"${__tw_1}\"; echo err >&2",
+    "args": [
+      "a b"
+    ],
+    "command": "printf 'out %s\\n' 'a b'; echo err >&2",
+    "dry_run": false,
+    "exit_code": 0,
+    "stdout": "out a b\n",
+    "stderr": "err\n",
+    "stdout_truncated": false,
+    "stderr_truncated": false
+  },
+  "warnings": [],
+  "error": null
+}

@@ -1,0 +1,50 @@
+{
+  "tool": "saved",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "path": "/home/you/.config/toolwright/commands.toml",
+    "commands": [
+      {
+        "name": "deploy",
+        "command": "ssh {host} 'cd app && git pull'",
+        "description": "pull the app on a host",
+        "created": "2026-12-01T09:30:00Z",
+        "updated": "2026-12-01T09:30:00Z",
+        "params": [
+          {
+            "name": "host",
+            "has_default": false
+          }
+        ]
+      },
+      {
+        "name": "logs",
+        "command": "journalctl -u {unit:nginx} -n {lines:50}",
+        "created": "2026-12-01T09:30:00Z",
+        "updated": "2026-12-01T09:30:00Z",
+        "params": [
+          {
+            "name": "unit",
+            "default": "nginx",
+            "has_default": true
+          },
+          {
+            "name": "lines",
+            "default": "50",
+            "has_default": true
+          }
+        ]
+      },
+      {
+        "name": "up",
+        "command": "docker compose pull\ndocker compose up -d",
+        "created": "2026-12-01T09:30:00Z",
+        "updated": "2026-12-01T09:30:00Z",
+        "params": []
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null
+}
