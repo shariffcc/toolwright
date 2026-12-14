@@ -402,7 +402,16 @@ func TestSelected(t *testing.T) {
 
 	got, err = Options{Skip: []string{"kernels", "node-modules"}}.Selected()
 	require.NoError(t, err)
-	assert.Equal(t, []string{"apt", "packages", "journal", "snaps", "docker", "caches"}, got)
+	assert.Equal(t, []string{"apt", "packages", "journal", "snaps", "docker", "caches", "flatpak"}, got,
+		"trash is never a default category")
+
+	got, err = Options{Only: []string{"trash,caches"}}.Selected()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"caches", "trash"}, got)
+
+	got, err = Options{Skip: []string{"trash"}}.Selected()
+	require.NoError(t, err)
+	assert.NotContains(t, got, "trash")
 
 	_, err = Options{Only: []string{"apt,dockr"}}.Selected()
 	assert.Equal(t, apperr.CodeUsage, apperr.CodeOf(err))

@@ -11,7 +11,7 @@ tw clean [--only apt,docker] [--skip kernels] [--older-than 30d] [--dry-run] [--
 |---|---|
 | `--only` | clean only these categories (comma-separated) |
 | `--skip` | leave out these categories |
-| `--older-than` | age for `node_modules` (overrides `[clean] node_modules_older_than`) |
+| `--older-than` | age for `node_modules` (overrides `[clean] node_modules_older_than`) and, since v1.2, for `trash` (overrides `[clean] trash_older_than`) |
 
 ## Categories
 
@@ -24,7 +24,9 @@ tw clean [--only apt,docker] [--skip kernels] [--older-than 30d] [--dry-run] [--
 | `snaps` | disabled old snap revisions | `snap remove <name> --revision=<n>` | yes |
 | `docker` | stopped containers and dangling images, one action per ID; build cache and unused volumes are reported, never removed | Docker API, removal by ID | no (docker socket access) |
 | `node_modules` | `node_modules` untouched for 30 days under `[general] project_roots` (hidden folders like `~/.nvm` are never searched) | delete | no |
-| `caches` | `~/.npm/_cacache`, `~/.cache/pnpm`, `~/.local/share/pnpm/store`, `~/.cache/yarn`, `~/.cache/go-build`, `~/.cache/pip` | delete | no |
+| `caches` | `~/.npm/_cacache`, `~/.cache/pnpm`, `~/.local/share/pnpm/store`, `~/.cache/yarn`, `~/.cache/go-build`, `~/.cache/pip`, and since v1.2 `~/.cache/thumbnails` | delete | no |
+| `flatpak` (v1.2) | installed runtimes, reported with the hint `flatpak uninstall --unused`; nothing is removed | report only | no |
+| `trash` (v1.2) | items in `~/.local/share/Trash` deleted more than `[clean] trash_older_than` (30d) ago; **only with `--only trash`** | delete | no |
 
 **Kernels and packages are apt's decision.** Toolwright never picks packages
 itself: it shows apt's own autoremove list, so apt's rules protect the running
@@ -56,6 +58,36 @@ deleting: the path must still be a real directory with no symlink in it, no
 drive or share mounted inside, no parent another user could replace (checked under sudo), and a
 `node_modules` must still be older than the age limit.
 
+**Thumbnails (v1.2).** `~/.cache/thumbnails` is part of `caches`, so a
+plain `tw clean --yes` now removes it too. File managers recreate thumbnails
+when they need them.
+
+**Trash (v1.2).** `trash` is not a default category: it runs only when named
+in `--only trash`, so an existing `tw clean --yes` (in a cron job, say)
+never starts emptying your Trash. Each item is one action: the file or
+folder in `Trash/files/` plus its `.trashinfo` in `Trash/info/`. Its age
+comes from the `DeletionDate` in the `.trashinfo` (local time), not from the
+file's own dates. Right before deleting, tw reads the `.trashinfo` again and
+deletes only if it still holds the same `DeletionDate` and the item is still
+old enough; the delete goes through handles opened on `files/` and
+`info/`, so a folder swapped for a symlink after the checks can't redirect
+it. `Trash`, `files/` and `info/` must be real directories (a
+symlink anywhere from `~/.local` down makes tw skip the Trash with a
+warning). A trashed symlink is removed itself; what it points to is never
+touched. An item without a `.trashinfo`, a `.trashinfo` without its item,
+or one with an unreadable date is reported as a warning and left alone,
+because tw cannot tell when it was trashed. Under `sudo`, the Trash of the
+user who ran `sudo` is used. Only the home Trash is cleaned, not the
+`.Trash-<uid>` folders on other drives.
+
+**Flatpak (v1.2).** Report only. Flatpak has no read-only command that
+lists exactly which runtimes `flatpak uninstall --unused` would remove (it
+also keeps extensions in use and runtimes you pinned), so tw cannot preview
+them item by item. It shows how many runtimes are installed and the hint
+`flatpak uninstall --unused`, which lists what it would remove and asks
+before doing it. tw never runs it. Without flatpak, the category is skipped
+silently.
+
 Categories whose tool is missing (no `snap`, no `journalctl`) or where docker
 is unreachable are skipped with a warning.
 
@@ -85,7 +117,8 @@ Every executed action is written to the audit log in
 
 `data` is the confirm outcome: `plan` (tool, summary, `actions[]` with id,
 kind, target, description, bytes, blocked), `dry_run`, `results[]` (id,
-status, error, bytes) and `freed_bytes`.
+status, error, bytes) and `freed_bytes`. Trash actions have IDs like
+`clean.trash.old-notes.txt` and the item in `Trash/files/` as target.
 
 ## Exit codes
 

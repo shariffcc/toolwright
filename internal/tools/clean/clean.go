@@ -1,7 +1,8 @@
 // Package clean builds the plan for `tw clean`: a one-shot, safe cleanup of
 // package caches, orphaned packages, old kernels (as chosen by apt), journal
-// logs, disabled snap revisions, docker leftovers, stale node_modules and
-// user caches.
+// logs, disabled snap revisions, docker leftovers, stale node_modules,
+// user caches and (only when asked for by name) old items in the Trash.
+// Unused flatpak runtimes are reported, never removed.
 //
 // Build only inspects (every command it runs is read-only); the returned
 // plan goes through the shared confirm flow, and Executor performs the
@@ -36,10 +37,17 @@ const (
 	CatDocker      = "docker"
 	CatNodeModules = "node_modules"
 	CatCaches      = "caches"
+	CatFlatpak     = "flatpak" // v1.2: report only, never removes anything
+	CatTrash       = "trash"   // v1.2: only when named in --only
 )
 
 // Categories lists every category in the order they are planned and shown.
-var Categories = []string{CatApt, CatPackages, CatKernels, CatJournal, CatSnaps, CatDocker, CatNodeModules, CatCaches}
+var Categories = []string{CatApt, CatPackages, CatKernels, CatJournal, CatSnaps, CatDocker, CatNodeModules, CatCaches, CatFlatpak, CatTrash}
+
+// NamedOnly are categories that never run by default: they are planned only
+// when named in --only. Emptying the Trash is something a user must ask for,
+// so an existing `tw clean --yes` (in a cron job, say) never starts doing it.
+var NamedOnly = []string{CatTrash}
 
 // SystemCategories need root to clean (but not to inspect).
 var SystemCategories = []string{CatApt, CatPackages, CatKernels, CatJournal, CatSnaps}
@@ -48,6 +56,7 @@ var SystemCategories = []string{CatApt, CatPackages, CatKernels, CatJournal, Cat
 const (
 	DefaultNodeModulesOlderThan = 30 * units.Day
 	DefaultJournalKeep          = 7 * units.Day
+	DefaultTrashOlderThan       = 30 * units.Day
 )
 
 // needsSudo is the Blocked reason for system items when not root.
@@ -103,6 +112,9 @@ type Options struct {
 	JournalKeep time.Duration
 	// ProjectRoots are searched for node_modules ("~/" is expanded).
 	ProjectRoots []string
+	// TrashOlderThan: only Trash items deleted longer ago than this.
+	// 0 = DefaultTrashOlderThan.
+	TrashOlderThan time.Duration
 }
 
 func (o Options) withDefaults() Options {
@@ -112,12 +124,16 @@ func (o Options) withDefaults() Options {
 	if o.JournalKeep <= 0 {
 		o.JournalKeep = DefaultJournalKeep
 	}
+	if o.TrashOlderThan <= 0 {
+		o.TrashOlderThan = DefaultTrashOlderThan
+	}
 	return o
 }
 
 // Selected validates Only and Skip and returns the chosen categories in
 // display order. Entries may also be comma-separated ("apt,docker").
-// An unknown name is a usage error (exit code 2).
+// An unknown name is a usage error (exit code 2). NamedOnly categories are
+// chosen only when Only names them.
 func (o Options) Selected() ([]string, error) {
 	only, err := parseCategories(o.Only)
 	if err != nil {
@@ -129,7 +145,9 @@ func (o Options) Selected() ([]string, error) {
 	}
 	var out []string
 	for _, c := range Categories {
-		if (len(only) == 0 || slices.Contains(only, c)) && !slices.Contains(skip, c) {
+		wanted := slices.Contains(only, c) ||
+			(len(only) == 0 && !slices.Contains(NamedOnly, c))
+		if wanted && !slices.Contains(skip, c) {
 			out = append(out, c)
 		}
 	}
@@ -177,6 +195,8 @@ type Result struct {
 	// NeedsSudo lists categories with actions blocked for lack of root, so
 	// the CLI can suggest: sudo tw clean --only apt,journal
 	NeedsSudo []string `json:"needs_sudo"`
+	// Notes are informational lines, e.g. the flatpak hint (v1.2).
+	Notes []string `json:"notes"`
 }
 
 // Build inspects the machine and returns the cleanup plan. It never changes
@@ -193,7 +213,7 @@ func Build(ctx context.Context, d Deps, o Options) (Result, error) {
 		scanner: fsize.NewScanner(fsize.Options{Progress: d.Progress}),
 		ids:     map[string]bool{},
 		added:   map[string]bool{},
-		res:     Result{Warnings: []string{}, NeedsSudo: []string{}},
+		res:     Result{Warnings: []string{}, NeedsSudo: []string{}, Notes: []string{}},
 	}
 	b.res.Plan.Tool = "clean"
 
@@ -227,6 +247,10 @@ func Build(ctx context.Context, d Deps, o Options) (Result, error) {
 			b.add(b.nodeModules(ctx))
 		case CatCaches:
 			b.add(b.caches(ctx))
+		case CatFlatpak:
+			b.add(b.flatpak(ctx))
+		case CatTrash:
+			b.add(b.trash(ctx))
 		}
 	}
 
@@ -264,6 +288,7 @@ type planned struct {
 	summary  CategorySummary
 	actions  []confirm.Action
 	warnings []string
+	notes    []string
 }
 
 // newPlanned summarizes a category from its actions.
@@ -297,6 +322,7 @@ func (b *builder) add(p planned) {
 			b.res.Warnings = append(b.res.Warnings, w)
 		}
 	}
+	b.res.Notes = append(b.res.Notes, p.notes...)
 	b.res.Categories = append(b.res.Categories, p.summary)
 }
 

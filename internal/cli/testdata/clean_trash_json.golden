@@ -1,0 +1,32 @@
+{
+  "tool": "clean",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "plan": {
+      "tool": "clean",
+      "summary": "clean up trash",
+      "actions": [
+        {
+          "id": "clean.trash.holiday-2023",
+          "kind": "delete",
+          "target": "/home/you/.local/share/Trash/files/holiday 2023",
+          "description": "Delete ~/Pictures/holiday 2023 from the Trash (deleted 2026-10-02 18:12:40)",
+          "bytes": 851443712
+        },
+        {
+          "id": "clean.trash.old-notes.txt",
+          "kind": "delete",
+          "target": "/home/you/.local/share/Trash/files/old-notes.txt",
+          "description": "Delete ~/Documents/old-notes.txt from the Trash (deleted 2026-11-01 09:30:00)",
+          "bytes": 4096
+        }
+      ]
+    },
+    "dry_run": true,
+    "results": [],
+    "freed_bytes": 0
+  },
+  "warnings": [],
+  "error": null
+}

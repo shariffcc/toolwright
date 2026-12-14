@@ -1,0 +1,58 @@
+{
+  "tool": "dupes",
+  "version": "dev",
+  "ok": true,
+  "data": {
+    "dir": "/home/you",
+    "home": "/home/you",
+    "min_size": 1048576,
+    "keep_rule": "oldest modification time, then shortest path, then alphabetical",
+    "groups": [
+      {
+        "size": 734003200,
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "wasted_bytes": 1468006400,
+        "files": [
+          {
+            "path": "/home/you/Videos/talk.mp4",
+            "mtime": "2025-03-01T10:30:00Z",
+            "keep": true
+          },
+          {
+            "path": "/home/you/Downloads/talk.mp4",
+            "mtime": "2025-06-12T10:30:00Z",
+            "keep": false
+          },
+          {
+            "path": "/home/you/Downloads/talk (1).mp4",
+            "mtime": "2025-06-12T10:30:00Z",
+            "keep": false
+          }
+        ]
+      },
+      {
+        "size": 4194304,
+        "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+        "wasted_bytes": 4194304,
+        "files": [
+          {
+            "path": "/home/you/Pictures/cat.jpg",
+            "mtime": "2025-01-05T10:30:00Z",
+            "keep": true
+          },
+          {
+            "path": "/home/you/Desktop/cat.jpg",
+            "mtime": "2025-02-09T10:30:00Z",
+            "keep": false
+          }
+        ]
+      }
+    ],
+    "files_scanned": 5321,
+    "duplicate_files": 3,
+    "wasted_bytes": 1472200704,
+    "errors": 0
+  },
+  "warnings": [],
+  "error": null
+}

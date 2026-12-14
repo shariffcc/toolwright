@@ -1,0 +1,5 @@
+Plan: clean up trash
+#  ACTION                                                                         TARGET                                            SIZE       STATUS
+1  Delete ~/Pictures/holiday 2023 from the Trash (deleted 2026-10-02 18:12:40)    /home/you/.local/share/Trash/files/holiday 2023   812.0 MiB  ready
+2  Delete ~/Documents/old-notes.txt from the Trash (deleted 2026-11-01 09:30:00)  /home/you/.local/share/Trash/files/old-notes.txt  4.0 KiB    ready
+Estimated space freed: 812.0 MiB

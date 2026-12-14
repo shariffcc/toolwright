@@ -30,9 +30,12 @@ func newCleanCmd(a *app) *cobra.Command {
 			"             (build cache and volumes are reported, never removed)\n" +
 			"  node_modules  untouched for [clean] node_modules_older_than (30d)\n" +
 			"             under [general] project_roots\n" +
-			"  caches     npm, pnpm, yarn, go build and pip caches\n" +
+			"  caches     npm, pnpm, yarn, go build and pip caches, thumbnails\n" +
+			"  flatpak    report only: hint to run `flatpak uninstall --unused`\n" +
+			"  trash      Trash items deleted more than [clean] trash_older_than\n" +
+			"             (30d) ago; only with --only trash, never by default\n" +
 			"System items (apt, packages, kernels, journal, snaps) need sudo.",
-		Example: "  tw clean --dry-run\n  tw clean --only docker,caches\n  sudo tw clean --skip kernels\n  tw clean --only node_modules --older-than 60d --yes",
+		Example: "  tw clean --dry-run\n  tw clean --only docker,caches\n  sudo tw clean --skip kernels\n  tw clean --only node_modules --older-than 60d --yes\n  tw clean --only trash --dry-run",
 		Args:    usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, err := a.config()
@@ -45,13 +48,20 @@ func newCleanCmd(a *app) *cobra.Command {
 				NodeModulesOlderThan: cfg.NodeModulesAge(),
 				JournalKeep:          cfg.JournalKeepDuration(),
 				ProjectRoots:         a.existingDefaultRoots(cfg.General.ProjectRoots),
+				TrashOlderThan:       cfg.TrashAge(),
 			}
 			if olderThan != "" {
 				d, err := units.ParseDuration(olderThan)
 				if err != nil {
 					return apperr.Usage("--older-than: %s", err.Error())
 				}
+				if d <= 0 {
+					return apperr.Usage("--older-than must be more than 0 (e.g. 30d)")
+				}
+				// One age flag for both age-based categories; each only
+				// applies when its category is selected.
 				opts.NodeModulesOlderThan = d
+				opts.TrashOlderThan = d
 			}
 
 			deps := clean.Deps{
@@ -71,17 +81,23 @@ func newCleanCmd(a *app) *cobra.Command {
 			for _, w := range res.Warnings {
 				a.out.Warn("%s", w)
 			}
+			for _, n := range res.Notes {
+				a.out.Note("%s", n)
+			}
 			if len(res.NeedsSudo) > 0 {
 				a.out.Note("needs root: %s (run `sudo tw clean --only %s`)",
 					strings.Join(res.NeedsSudo, ", "), strings.Join(res.NeedsSudo, ","))
 			}
-			return a.runPlan(cmd.Context(), res.Plan, clean.Executor(deps, opts), true)
+			// Warnings are already on stderr; --json gets them too. Notes
+			// (e.g. the flatpak hint) are informational and stay out of
+			// "warnings", so a script checking for no warnings keeps working.
+			return a.runPlanWarn(cmd.Context(), res.Plan, clean.Executor(deps, opts), true, res.Warnings)
 		},
 	}
 	f := cmd.Flags()
 	f.StringSliceVar(&only, "only", nil, "clean only these categories (comma-separated): "+strings.Join(clean.Categories, ", "))
 	f.StringSliceVar(&skip, "skip", nil, "leave out these categories (comma-separated)")
-	f.StringVar(&olderThan, "older-than", "", "node_modules untouched for this long (overrides the config, e.g. 60d)")
+	f.StringVar(&olderThan, "older-than", "", "node_modules untouched, or trash items deleted, this long ago (overrides the config, e.g. 60d)")
 	return cmd
 }
 

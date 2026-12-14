@@ -40,6 +40,8 @@ func Executor(d Deps, o Options) confirm.Executor {
 		dfOnce   sync.Once
 		df       dockerx.DiskUsage
 		dfErr    error
+		trashMu  sync.Mutex
+		trash    *trashDeleter
 	)
 
 	return func(ctx context.Context, a confirm.Action) error {
@@ -101,6 +103,16 @@ func Executor(d Deps, o Options) confirm.Executor {
 
 		case strings.HasPrefix(id, cacheIDPrefix):
 			return deleteCache(d, a)
+
+		case strings.HasPrefix(id, trashIDPrefix):
+			// The Trash is read again once, before the first delete, so
+			// later deletes in the same run compare against the same list.
+			trashMu.Lock()
+			defer trashMu.Unlock()
+			if trash == nil {
+				trash = newTrashDeleter(d, o, cats)
+			}
+			return trash.delete(a)
 		}
 		return fmt.Errorf("unknown clean action %q", id)
 	}

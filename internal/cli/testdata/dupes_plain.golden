@@ -1,0 +1,13 @@
+~ · 3 extra copies in 2 groups · 1.4 GiB wasted
+Keep rule: oldest modification time, then shortest path, then alphabetical
+
+3 copies of 700.0 MiB · 1.4 GiB wasted
+COPY   PATH                      MODIFIED
+keep   ~/Videos/talk.mp4         2025-03-01 10:30
+extra  ~/Downloads/talk.mp4      2025-06-12 10:30
+extra  ~/Downloads/talk (1).mp4  2025-06-12 10:30
+
+2 copies of 4.0 MiB · 4.0 MiB wasted
+COPY   PATH                MODIFIED
+keep   ~/Pictures/cat.jpg  2025-01-05 10:30
+extra  ~/Desktop/cat.jpg   2025-02-09 10:30

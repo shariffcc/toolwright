@@ -167,6 +167,8 @@ var userCaches = []userCache{
 	{"yarn", ".cache/yarn", "yarn cache"},
 	{"go-build", ".cache/go-build", "Go build cache"},
 	{"pip", ".cache/pip", "pip cache"},
+	// v1.2: desktop thumbnails; file managers recreate them when needed.
+	{"thumbnails", ".cache/thumbnails", "thumbnail cache"},
 }
 
 // cachePaths maps each cache's action ID to its path under home.
