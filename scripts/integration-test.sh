@@ -256,7 +256,13 @@ MCP
   cd /root/prune/app
   git commit -q --allow-empty -m init && git push -q -u origin main
   git remote set-head origin main
-  git branch merged && git branch develop
+  # merged has a commit of its own that main has merged; develop (protected)
+  # points at the same commit; fresh sits at the tip of main with no commits
+  # of its own, so prune must leave it alone.
+  git checkout -q -b merged && git commit -q --allow-empty -m work && git checkout -q main
+  git branch develop merged
+  git merge -q --no-ff -m "merge work" merged && git push -q origin main
+  git branch fresh
   git checkout -q -b wip && git commit -q --allow-empty -m wip && git checkout -q main
   cd /
   check "tw repos prune --dry-run"                       0 tw repos prune /root/prune --dry-run
@@ -265,6 +271,7 @@ MCP
   check "tw repos prune --yes"                           0 tw repos prune /root/prune --yes
   has   "merged branch deleted"                          sh -c "! git -C /root/prune/app rev-parse -q --verify refs/heads/merged"
   has   "protected and unmerged branches kept"           sh -c "git -C /root/prune/app rev-parse -q --verify refs/heads/develop && git -C /root/prune/app rev-parse -q --verify refs/heads/wip"
+  has   "new branch without commits kept"                git -C /root/prune/app rev-parse -q --verify refs/heads/fresh
   has   "remote untouched"                               git --git-dir=/tmp/origin.git rev-parse -q --verify refs/heads/main
 
   echo "-- clean: thumbnails, trash"
